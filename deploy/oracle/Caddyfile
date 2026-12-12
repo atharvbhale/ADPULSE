@@ -1,0 +1,17 @@
+{$ADPULSE_API_HOST} {
+    encode zstd gzip
+    reverse_proxy api:8000
+}
+
+{$N8N_WEBHOOK_HOST} {
+    @adpulse_webhook {
+        path /webhook/adpulse-creative-intelligence
+        method POST
+    }
+    handle @adpulse_webhook {
+        reverse_proxy n8n:5678
+    }
+    handle {
+        respond "Not found" 404
+    }
+}

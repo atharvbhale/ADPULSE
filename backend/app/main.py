@@ -1,4 +1,7 @@
-from fastapi import FastAPI, Depends
+import hmac
+
+from fastapi import FastAPI, Depends, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -27,6 +30,25 @@ app = FastAPI(
     version="1.6.0",
     description="Evidence-first creative intelligence API.",
 )
+
+@app.middleware("http")
+async def require_trusted_pages_proxy(request: Request, call_next):
+    """In production, accept application traffic only through the Pages proxy.
+
+    Health and readiness remain directly reachable for container/platform
+    probes. The shared secret is never returned to the browser; Pages adds it
+    to the upstream request at the edge.
+    """
+    if settings.environment.strip().casefold() == "production" and request.url.path not in {"/health", "/ready"} and request.method != "OPTIONS":
+        supplied = request.headers.get("X-ADPULSE-Proxy-Secret", "")
+        expected = settings.proxy_shared_secret or ""
+        if not supplied or not hmac.compare_digest(supplied, expected):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "This API accepts application traffic only through its trusted frontend proxy."},
+            )
+    return await call_next(request)
+
 
 app.add_middleware(
     CORSMiddleware,

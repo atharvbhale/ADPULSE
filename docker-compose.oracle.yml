@@ -1,0 +1,39 @@
+services:
+  n8n:
+    environment:
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      N8N_EDITOR_BASE_URL: http://localhost:5678/
+      WEBHOOK_URL: https://${N8N_WEBHOOK_HOST}/
+      N8N_SECURE_COOKIE: "false"
+      N8N_PROXY_HOPS: "1"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+
+  # The browser frontend is already deployed on Cloudflare Pages.
+  frontend:
+    profiles:
+      - local-frontend
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ADPULSE_API_HOST: ${ADPULSE_API_HOST:?Set ADPULSE_API_HOST to the DNS name pointing at this VM}
+      N8N_WEBHOOK_HOST: ${N8N_WEBHOOK_HOST:?Set N8N_WEBHOOK_HOST to the DNS name pointing at this VM}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/oracle/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      n8n:
+        condition: service_started
+
+volumes:
+  caddy_data:
+  caddy_config:

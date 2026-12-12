@@ -99,6 +99,16 @@ def test_media_upload_checks_signature_and_persists_metadata(client, monkeypatch
     assert metadata.status_code == 200
     assert metadata.json()["filename"] == "creative.png"
 
+    # Authenticated byte-range playback must remain seekable after storage
+    # is abstracted away from the local filesystem.
+    playback = client.get(
+        f"/api/v1/ads/{ad_id}/media/file",
+        headers={"Range": "bytes=0-7"},
+    )
+    assert playback.status_code == 206
+    assert playback.content == png_signature[:8]
+    assert playback.headers["content-range"] == f"bytes 0-7/{len(png_signature)}"
+
 
 def test_mp4_upload_and_metadata(client, monkeypatch, tmp_path):
     import shutil

@@ -324,7 +324,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     // Health/readiness endpoints live outside /api/v1 and are passed as absolute URLs.
     // All ordinary API paths remain relative to the configured API base.
-    const url = /^https?:\/\//i.test(path) ? path : `${API}${path}`
+    const isRootSystemRoute = path === '/health' || path === '/ready'
+    const url = /^https?:\/\//i.test(path)
+      ? path
+      : isRootSystemRoute
+        ? path
+        : `${API}${path}`
     const response = await fetch(url, { ...init, headers, credentials: 'include', signal: controller.signal })
     const nextCsrf = response.headers.get('X-CSRF-Token')
     if (nextCsrf) csrfToken = nextCsrf
