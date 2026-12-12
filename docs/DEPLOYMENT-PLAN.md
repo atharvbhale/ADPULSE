@@ -48,10 +48,13 @@ Provider selection must account for region, worker uptime, persistent storage, e
 - [x] Created isolated `deployment` branch from `main`.
 - [x] Added this deployment audit document.
 - [x] Verified worker, auth, media, Docker Compose and frontend API configuration paths.
-- [ ] Implement optional object-storage adapter.
-- [ ] Separate migration execution from API startup.
+- [x] Implement optional private S3-compatible object-storage adapter; local filesystem remains available for development.
+- [x] Route uploads, authenticated previews and historical media retrieval through the storage adapter; materialize cloud objects locally only for ffprobe/Gemini processing.
+- [x] Add an integrity-checked utility to migrate existing local media to object storage without deleting source files.
+- [x] Separate Alembic migration execution from API container startup; Compose runs a one-off migration service before the API.
+- [x] Add local storage adapter tests.
+- [ ] Execute automated tests and container builds; current branch has not yet been run in a real environment.
 - [ ] Add provider-specific deployment manifests/configuration.
-- [ ] Run tests and deploy infrastructure.
-- [ ] Verify end-to-end behavior before opening a reviewable PR.
+- [ ] Deploy infrastructure and verify mobile + desktop end-to-end behavior before opening a reviewable PR.
 
 Do not merge this branch into `main` until the deployment changes have been tested and reviewed.
