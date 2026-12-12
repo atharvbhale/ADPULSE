@@ -50,11 +50,14 @@ Oracle Always Free capacity is a low-cost demo target, not an availability guara
 - [x] Added Oracle Caddy overlay, API/n8n hostnames and production env template.
 - [x] Added n8n webhook-only public route, loopback-only editor access, and mandatory Header Auth setup before activation.
 - [x] Pinned the n8n container to the latest 1.x patch line (1.123.106) rather than taking an untested major-version jump.
-- [x] Backend test suite recorded 101 passed, 1 skipped (optional video fixture missing).
+- [x] Backend test suite recorded 102 passed, 1 skipped (optional video fixture missing).
 - [x] Compose base and Oracle overlay passed CI config validation.
-- [x] Caddy reverse-proxy configuration passed CI validation.
+- [x] Caddy's exact API + webhook-only route configuration passed CI validation.
 - [x] CI confirmed ARM64 manifests for PostgreSQL, n8n 1.123.106, Gotenberg and Caddy.
-- [ ] Complete latest full CI run (backend container, proxy tests and frontend build).
+- [x] Backend container image build passed.
+- [x] Cloudflare Pages proxy tests passed (3/3).
+- [x] Frontend TypeScript/Vite production build passed.
+- [ ] Test Docker build and runtime on an actual Oracle ARM64 VM.
 - [ ] Test Docker build and runtime on an actual Oracle ARM64 VM.
 - [ ] Provision OCI VM, R2 bucket, DNS, Pages variables/secrets and API/worker secrets.
 - [ ] Restore/seed production data if needed; migrate existing media before traffic cutover.
