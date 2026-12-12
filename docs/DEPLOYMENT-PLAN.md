@@ -33,7 +33,7 @@ Redis is not a dependency of the current Compose architecture. The worker polls 
 - **Worker:** always-running Compose worker on the same VM, preserving current database polling and leases.
 - **Database:** PostgreSQL container on private Compose networking, with external backups/restores to be configured.
 - **Media:** private Cloudflare R2 bucket, using S3 credentials only on the API/worker backend.
-- **Automation:** n8n with HTTPS host for its UI and webhook, protected owner login and inbound Header Auth; Gotenberg stays private to the Compose network.
+- **Automation:** n8n editor bound to host loopback, a single Caddy-exposed POST webhook path protected by Header Auth, and Gotenberg private to the Compose network.
 
 Oracle Always Free capacity is a low-cost demo target, not an availability guarantee. Capacity may be unavailable and idle instances may be reclaimed; a single VM is a single point of failure. There is no guaranteed zero-cost production SLA.
 
@@ -48,10 +48,12 @@ Oracle Always Free capacity is a low-cost demo target, not an availability guara
 - [x] Added Pages same-origin proxy and production backend shared-secret enforcement.
 - [x] Fixed frontend health/readiness URL routing for the Pages proxy.
 - [x] Added Oracle Caddy overlay, API/n8n hostnames and production env template.
-- [x] Added n8n public webhook hosting instructions and mandatory Header Auth setup before activation.
-- [x] Backend CI run recorded 101 passed, 1 skipped (optional video fixture missing).
-- [x] Compose base and Oracle overlay have passed CI config validation.
-- [x] CI confirmed ARM64 manifests for PostgreSQL, n8n, Gotenberg and Caddy.
+- [x] Added n8n webhook-only public route, loopback-only editor access, and mandatory Header Auth setup before activation.
+- [x] Pinned the n8n container to the latest 1.x patch line (1.123.106) rather than taking an untested major-version jump.
+- [x] Backend test suite recorded 101 passed, 1 skipped (optional video fixture missing).
+- [x] Compose base and Oracle overlay passed CI config validation.
+- [x] Caddy reverse-proxy configuration passed CI validation.
+- [x] CI confirmed ARM64 manifests for PostgreSQL, n8n 1.123.106, Gotenberg and Caddy.
 - [ ] Complete latest full CI run (backend container, proxy tests and frontend build).
 - [ ] Test Docker build and runtime on an actual Oracle ARM64 VM.
 - [ ] Provision OCI VM, R2 bucket, DNS, Pages variables/secrets and API/worker secrets.
