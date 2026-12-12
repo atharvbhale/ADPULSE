@@ -1,0 +1,27 @@
+ADPULSE v1.6.0 — FINAL SUBMISSION RELEASE CANDIDATE
+
+Based on the user-supplied ADPULSE v1.5.0 source archive.
+
+This package includes the cumulative application source, an updated n8n workflow,
+visualisation/interpretation refinements, upgrade instructions, feature matrix,
+test report and Loom demonstration script.
+
+Verification available at package time:
+- Backend tests: 87 passed, 1 skipped.
+- Python compile checks: passed.
+- Docker Compose YAML parse: passed (Docker CLI/daemon unavailable in build environment).
+- n8n workflow: 22 nodes, 21 connection groups, 10 Code nodes syntax-checked;
+  local in-memory workflow smoke harness passed.
+- Frontend TypeScript/TSX syntax transpilation: 10 files, zero syntax diagnostics.
+
+Not certified in this build environment:
+- Full frontend dependency install, type-check and Vite production build.
+- Windows Docker Compose startup and target database backup/restore acceptance.
+- Live Apify, Gemini and Gotenberg execution.
+- Browser end-to-end, security penetration and customer-pilot acceptance.
+
+Do not describe this package as production-certified until the remaining target
+machine and provider tests in docs/TEST-REPORT-v1.6.0.md pass.
+
+Secrets, .env files, database/runtime files, media uploads, dependencies and caches
+are excluded. Preserve existing .env and Docker volumes when upgrading.

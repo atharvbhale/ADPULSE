@@ -1,0 +1,16 @@
+{
+  "dataset_name": "ADPULSE pilot evaluation — 10 creatives",
+  "annotation_guidance": "For each ad, inspect the original creative and manually enter ground truth before copying the model prediction. human_supported means the claim is visibly/audibly supported by the supplied creative; it does not mean the advertiser's claim is factually true outside the ad.",
+  "ads": [
+    {"ad_id":"AD-01","creative_type":"video_with_speech","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-02","creative_type":"video_with_speech","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-03","creative_type":"hindi_or_hinglish_video","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-04","creative_type":"hindi_or_hinglish_video","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-05","creative_type":"video_without_speech","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-06","creative_type":"video_without_speech","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-07","creative_type":"static_image","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-08","creative_type":"static_image","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-09","creative_type":"complex_video_multiple_scenes","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null},
+    {"ad_id":"AD-10","creative_type":"offer_heavy_video_or_image","transcript":{"reference":"","prediction":""},"on_screen_text":{"reference":"","prediction":""},"timestamps":[],"evidence":[],"source_classifications":[],"dimension_scores":{},"processing_seconds":null}
+  ]
+}

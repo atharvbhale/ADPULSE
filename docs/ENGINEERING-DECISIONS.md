@@ -1,0 +1,16 @@
+# Engineering decisions and trade-offs
+
+| Decision | Rationale | Trade-off / follow-up |
+|---|---|---|
+| Preserve the current app and API shape | Avoid rewrite risk and keep existing X-Ray/media/workspace workflows. | Some frontend/backend modules remain too large; refactor incrementally with tests. |
+| PBKDF2-HMAC-SHA256 password hashes | Available in Python standard library; per-password salt and deliberately expensive derivation. | Evaluate Argon2id via a maintained dependency before broad public deployment; add credential policy and reset flow. |
+| Opaque server-side sessions over stateless JWT | Immediate revocation and DB-backed role/membership lookup; avoids client-managed bearer lifecycle. | Database lookup per request; session storage needs cleanup and scaling strategy. |
+| CSRF header with HttpOnly cookie | Browser cookie is not readable by JS; unsafe cookie-authenticated requests need explicit header. | Cross-site frontend/API deployments require careful SameSite/CORS configuration. |
+| Organisation ownership through workspace join | Minimal tenant-scope evolution of existing model; every ad belongs to a workspace. | Ensure every future query uses the same access service; PostgreSQL RLS not configured. |
+| Alembic adoption baseline | Replaces import-time DDL and supports a version history. | First baseline is intentionally irreversible; future changes must be forward-only, narrow and tested. |
+| Partial unique index for active analysis jobs | DB-level protection against read-then-insert concurrency race. | Database-specific partial-index behavior is declared for SQLite and PostgreSQL and must be tested on hosted PostgreSQL. |
+| Keep Gemini integration | It already handles multimodal content and structured outputs; no reason to rewrite before live evaluation. | Current fallback candidates/provider response metadata must be validated against real account/model behavior. |
+| Null cost if unknown | Avoid false precision; provider use and dated pricing must be known. | Implement a versioned tariff table after usage metadata and modality billing are validated. |
+| Local media adapter for development | Keeps current workflow working without external storage credentials. | Not suitable for ephemeral hosted disks or multi-instance production. Replace with private S3-compatible adapter. |
+| PostgreSQL-backed job table + separate worker instead of adding Redis immediately | The current product volume does not justify operating an additional broker yet. The API transaction persists the validated request and job together; PostgreSQL row locks (`SKIP LOCKED`), leases, heartbeats and an analysis/job uniqueness invariant support crash recovery. | SQLite is suitable for local tests but not production multi-worker locking. PostgreSQL/Docker restart and contention tests are still required. Add cancellation/dead-letter operations and consider Redis/RQ/Dramatiq if measured throughput or contention warrants it. |
+| `gemini-3.8-flash` default | The official lifecycle page lists it as GA/released with no shutdown date announced when checked 2026-12-10; previous configured 2.5 Flash line was shut down 2026-12-01. | Provider model status changes; verify before releases and live smoke-test. |

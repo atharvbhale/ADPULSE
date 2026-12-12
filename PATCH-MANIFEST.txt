@@ -1,0 +1,10 @@
+ADPULSE v1.6.2 Gemini validation hotfix
+
+Files:
+- backend/app/services/analyzers.py
+- backend/app/api/routes/creative.py
+- backend/tests/test_analyzer_output_normalization.py
+- docs/ADPULSE-v1.6.2-GEMINI-VALIDATION-HOTFIX.md
+
+Apply by extracting at project root. Rebuild/recreate only api and worker.
+No migrations or data volumes are changed.

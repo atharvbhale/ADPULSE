@@ -1,0 +1,869 @@
+{
+  "name": "ADPULSE v1.6.0 - Resilient Apify to Gemini Creative Intelligence Report",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "adpulse-creative-intelligence",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "23d621b1-d1e9-44d8-b078-de2840157bd5",
+      "name": "ADPULSE Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        320
+      ],
+      "webhookId": "15efc737-65f9-4d02-8fe5-6a8f209f5709"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json.body ?? $json;\nif (!input || typeof input !== 'object' || Array.isArray(input)) {\n  throw new Error('Expected a JSON request body.');\n}\nconst requestedLimit = Number(input.limit ?? 20);\nif (!Number.isFinite(requestedLimit)) throw new Error('limit must be a number.');\nconst limit = Math.min(Math.max(Math.floor(requestedLimit), 1), 100);\nconst supplied = input.actorInput && typeof input.actorInput === 'object' && !Array.isArray(input.actorInput)\n  ? input.actorInput : {};\nconst searchQueries = Array.isArray(supplied.searchQueries) && supplied.searchQueries.length\n  ? supplied.searchQueries.map(v => String(v).trim()).filter(Boolean).slice(0, 10)\n  : ['MySivi'];\nconst actorInput = {\n  aiAnalysis: false,\n  continueFromLastRun: false,\n  countOnly: false,\n  country: String(supplied.country || 'IN').toUpperCase(),\n  exactPhrase: Boolean(supplied.exactPhrase ?? false),\n  expandCollations: Boolean(supplied.expandCollations ?? false),\n  fastMode: true,\n  includeAdDetails: true,\n  maxConcurrency: 1,\n  maxItems: limit,\n  onlyNew: false,\n  searchQueries,\n  telemetry: false,\n  maxItemsPerSource: 0,\n  activeStatus: String(supplied.activeStatus || 'active'),\n  adType: String(supplied.adType || 'all'),\n  mediaType: String(supplied.mediaType || 'all'),\n  sortBy: String(supplied.sortBy || 'relevance'),\n  minDaysActive: Math.max(0, Number(supplied.minDaysActive || 0)),\n  minCollationCount: Math.max(0, Number(supplied.minCollationCount || 0)),\n  outputFormat: 'laptime'\n};\nreturn [{json:{\n  actorInput, limit,\n  sourceLabel: String(input.sourceLabel || 'MySivi India Competitor Research').slice(0,120),\n  requestedAt: new Date().toISOString()\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "9fbe95da-1fcd-418b-ae9c-80aba9dec293",
+      "name": "Validate Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/laptime~facebook-ad-library-scraper/runs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "waitForFinish",
+              "value": "60"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "identity"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{JSON.stringify($json.actorInput)}}",
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "e7972db6-b25c-4ec1-b5fe-aaa2a4befb7b",
+      "name": "Start Apify Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "notes": "Assign the saved Apify Header Auth credential: header Authorization, value Bearer <Apify API token>. Do not place the token in parameters or export it.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json.data ?? $json;\nconst request = $('Validate Request').first().json;\nconst runId = response.id ?? response.runId ?? response.run_id ?? null;\nreturn [{json:{\n  ...request,\n  actorRunId: runId ? String(runId) : null,\n  pollCount: 0,\n  initialRunStatus: String(response.status || 'UNKNOWN').toUpperCase(),\n  datasetId: response.defaultDatasetId ?? response.default_dataset_id ?? null,\n  runError: response.error?.message || response.message || (!runId ? 'Apify did not return an actor run ID.' : null)\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "120dfc4f-152e-4b85-ba93-39e3c98502dd",
+      "name": "Resolve Actor Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bab1c312-a4bb-4c5f-b73b-a1b0e78844ae",
+              "leftValue": "={{Boolean($json.actorRunId)}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eafe04c9-2ae2-4ffa-837a-fbc4bcd867a8",
+      "name": "Actor Run ID Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "GET",
+        "url": "=https://api.apify.com/v2/actor-runs/{{$json.actorRunId}}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "waitForFinish",
+              "value": "60"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "identity"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "005c462a-b399-46e8-b4aa-bfa4e46ab824",
+      "name": "Wait for Actor Completion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        220
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "notes": "Assign the saved Apify Header Auth credential: header Authorization, value Bearer <Apify API token>. Do not place the token in parameters or export it.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json.data ?? $json;\nconst request = $('Increment Actor Poll').last().json;\nconst status = String(response.status || request.initialRunStatus || 'UNKNOWN').toUpperCase();\nconst datasetId = response.defaultDatasetId ?? response.default_dataset_id ?? request.datasetId ?? null;\nconst error = response.error?.message || response.message || null;\nconst pollCount = Number(request.pollCount || 0);\nconst shouldPoll = ['READY', 'RUNNING'].includes(status) && pollCount < 5;\nreturn [{json:{\n  ...request,\n  runStatus: status,\n  pollCount,\n  shouldPoll,\n  datasetId,\n  runError: error || request.runError || (status !== 'SUCCEEDED' ? `Apify actor finished with status ${status}.` : null),\n  actorFinishedAt: response.finishedAt ?? response.finished_at ?? null\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "1ebabe44-e20e-448e-96d7-a2a0e7c9e2ad",
+      "name": "Gate Actor Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1570,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a71a4867-45cf-4d76-aaea-7e0b981e5e6d",
+              "leftValue": "={{$json.runStatus}}",
+              "rightValue": "SUCCEEDED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6cd4cd44-2804-4b73-ae8b-40e3ac16092a",
+      "name": "Actor Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1790,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "GET",
+        "url": "=https://api.apify.com/v2/datasets/{{$json.datasetId}}/items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "limit",
+              "value": "={{$('Validate Request').first().json.limit}}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "identity"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "c2e67519-8e6e-4f0a-9927-bf568e54aa40",
+      "name": "Get Apify Dataset Items",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2020,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "notes": "Assign the saved Apify Header Auth credential: header Authorization, value Bearer <Apify API token>. Do not place the token in parameters or export it.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const incoming = $input.all();\nconst raw = [];\nconst warnings = [];\nfunction parseMaybe(value) {\n  if (typeof value !== 'string') return value;\n  const trimmed = value.trim();\n  if (!trimmed) return value;\n  try { return JSON.parse(trimmed); } catch { return value; }\n}\nfunction collect(value) {\n  value = parseMaybe(value);\n  if (Array.isArray(value)) { value.forEach(collect); return; }\n  if (!value || typeof value !== 'object') return;\n  if (Array.isArray(value.items)) { collect(value.items); return; }\n  if (Array.isArray(value.data)) { collect(value.data); return; }\n  if (value.data && typeof value.data === 'string') { collect(value.data); return; }\n  if (value.body && typeof value.body === 'object') { collect(value.body); return; }\n  if (value.adArchiveId || value.ad_archive_id) { raw.push(value); return; }\n  if (value.error || value.message) warnings.push(String(value.error?.message || value.message).slice(0,500));\n}\nincoming.forEach(item => collect(item.json));\nconst seen = new Set();\nconst records = [];\nfor (const ad of raw) {\n  const sourceId = String(ad.adArchiveId ?? ad.ad_archive_id ?? '').trim();\n  if (!sourceId || seen.has(sourceId)) continue;\n  seen.add(sourceId);\n  const pageName = String(ad.pageName ?? ad.page_name ?? '').trim();\n  const title = String(ad.title ?? ad.headline ?? '').trim();\n  const body = String(ad.body ?? ad.adText ?? ad.ad_text ?? ad.text ?? '').trim();\n  const mediaType = String(ad.mediaType ?? ad.media_type ?? 'unknown').trim().toLowerCase();\n  const platforms = Array.isArray(ad.publisherPlatforms) ? ad.publisherPlatforms :\n    Array.isArray(ad.publisher_platforms) ? ad.publisher_platforms : [];\n  const conceptKey = (title || body) ? [title, body, mediaType].join('|').toLowerCase().replace(/\\s+/g,' ').trim() : '';\n  const activeRaw = ad.isActive ?? ad.is_active;\n  const daysRaw = ad.daysActive ?? ad.days_active;\n  const collationsRaw = ad.collationCount ?? ad.collation_count;\n  records.push({\n    source: 'apify', sourceId, pageName,\n    isActive: activeRaw == null ? null : Boolean(activeRaw),\n    startDate: ad.startDate ?? ad.start_date ?? null,\n    daysActive: daysRaw == null || daysRaw === '' ? null : (Number.isFinite(Number(daysRaw)) ? Number(daysRaw) : null),\n    mediaType, headline: title, text: body,\n    cta: String(ad.ctaText ?? ad.cta_text ?? ad.callToAction ?? '').trim(),\n    landingPage: String(ad.linkUrl ?? ad.link_url ?? '').trim(),\n    thumbnailUrl: String(ad.thumbnailUrl ?? ad.thumbnail_url ?? '').trim(),\n    platforms: platforms.map(v => String(v)),\n    collationCount: collationsRaw == null || collationsRaw === '' ? null : (Number.isFinite(Number(collationsRaw)) ? Number(collationsRaw) : null),\n    sourceUrl: String(ad.url ?? ad.adUrl ?? '').trim(),\n    conceptKey,\n    raw: ad\n  });\n}\nconst concepts = new Set(records.map(r => r.conceptKey).filter(Boolean));\nconst request = $('Validate Request').first().json;\nreturn [{json:{\n  ...request, records, recordCount: records.length,\n  distinctCreativeCount: concepts.size,\n  collectionStatus: records.length ? 'succeeded' : 'empty',\n  collectionWarning: records.length ? null : (warnings.join(' | ') || 'Dataset endpoint returned no recognizable Laptime ad records. Check response format and Accept-Encoding: identity.')\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "6671ec1f-e843-4b62-8037-a36acc83e0d4",
+      "name": "Normalize Ad Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2250,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('Validate Request').first().json;\nconst reason = $json.runError || $json.message || $json.error?.message || 'Apify collection did not complete successfully.';\nreturn [{json:{\n  ...request,\n  records: [], recordCount: 0,\n  collectionStatus: 'unavailable',\n  collectionWarning: String(reason).slice(0,800),\n  distinctCreativeCount: 0\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "50ed1174-a0ff-41bb-8d08-860f45c53f18",
+      "name": "Collection Fallback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "331158a6-dcfd-4e76-a535-b44d3a2c9ed6",
+              "leftValue": "={{$json.recordCount}}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dab6174b-c6b9-4bd0-b70d-d29d4e78ec86",
+      "name": "Has Source Records?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2480,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\nconst compactRecords = (data.records || []).slice(0, 60).map(r => ({\n  id:r.sourceId, advertiser:r.pageName, active:r.isActive, startDate:r.startDate,\n  daysActive:r.daysActive, format:r.mediaType, headline:r.headline,\n  adCopy:(r.text || '').slice(0,1800), cta:r.cta,\n  platforms:r.platforms, collationCount:r.collationCount,\n  adLibraryUrl:r.sourceUrl, landingUrl:r.landingPage\n}));\nconst system = 'You are an evidence-first advertising creative researcher. Use only supplied records. Do not invent spend, impressions, reach, CTR, conversions, ROAS, audience demographics, causal effects, or facts not in the records. Distinguish direct observations from interpretations and hypotheses. Repeated creative concepts are not independent performance wins.';\nconst prompt = `Analyse this collected Meta Ad Library dataset for ${data.sourceLabel}. Return ONLY JSON with keys: summary (string); recurring_angles (array of objects with angle, record_ids, evidence_excerpt, interpretation_type, confidence); creative_patterns (array of objects with pattern, record_ids, evidence_excerpt, confidence); offer_patterns (array of objects with observed_terms, record_ids, missing_terms); message_patterns (array of objects with pattern, record_ids, evidence_excerpt); recommendations (array of objects with action, rationale, evidence_record_ids, type where type is observation_follow_up or test_hypothesis); evidence_gaps (array of strings). Every record_ids value must refer to supplied IDs. If a point is not supported, omit it. Mark inferred audience/emotion as hypotheses. Do not rank creative effectiveness. Dataset record count: ${data.recordCount}. Records: ${JSON.stringify(compactRecords)}`;\nreturn [{json:{\n  ...data,\n  geminiBody:{systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2,maxOutputTokens:4096}}\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "269d9482-38e6-4f21-b63d-c32f2346e154",
+      "name": "Prepare Gemini Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2700,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{JSON.stringify($json.geminiBody)}}",
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "59e7facd-ee9b-43ea-b5ac-babea4b196ce",
+      "name": "Gemini Intelligence",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2930,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "notes": "Assign a Gemini Header Auth credential: header x-goog-api-key, value <Gemini API key>. Confirm GEMINI_MODEL is enabled for this key.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const prepared = $('Prepare Gemini Analysis').first().json;\nconst response = $json;\nconst records = prepared.records || [];\nfunction parseModel() {\n  const candidate = response.candidates?.[0];\n  const text = candidate?.content?.parts?.map(p => p.text || '').join('\\n') || '';\n  if (!text) return null;\n  const cleaned = text.replace(/^```(?:json)?\\s*/i,'').replace(/\\s*```$/,'').trim();\n  try { const parsed = JSON.parse(cleaned); return parsed && typeof parsed === 'object' ? parsed : null; } catch { return null; }\n}\nconst model = parseModel();\nconst validIds = new Set(records.map(r => String(r.sourceId)));\nconst textById = new Map(records.map(r => [String(r.sourceId), `${r.headline || ''} ${r.text || ''}`]));\nconst normalizeText = value => String(value || '').toLowerCase().replace(/\\s+/g,' ').replace(/[“”‘’]/g, \"'\").trim();\nlet invalidReferenceCount = 0;\nlet unmatchedExcerptCount = 0;\nfunction cleanFindingList(items, idField='record_ids') {\n  return (Array.isArray(items) ? items : []).map(item => {\n    if (!item || typeof item !== 'object') return null;\n    const originalIds = Array.isArray(item[idField]) ? item[idField].map(String) : [];\n    const linkedIds = originalIds.filter(id => validIds.has(id));\n    invalidReferenceCount += originalIds.length - linkedIds.length;\n    // Findings without a link to an actual collected record are not publishable.\n    if (!linkedIds.length) return null;\n    const excerpt = String(item.evidence_excerpt || '').trim();\n    let excerptStatus = 'not_supplied';\n    if (excerpt) {\n      const needle = normalizeText(excerpt);\n      const matched = linkedIds.some(id => normalizeText(textById.get(id)).includes(needle));\n      excerptStatus = matched ? 'matched_to_captured_copy' : 'model_excerpt_unverified';\n      if (!matched) unmatchedExcerptCount += 1;\n    }\n    return {...item, [idField]: linkedIds, evidence_excerpt_status: excerptStatus};\n  }).filter(Boolean);\n}\nfunction cleanRecommendations(items) {\n  return (Array.isArray(items) ? items : []).filter(x => x && typeof x === 'object').map(item => {\n    const original = Array.isArray(item.evidence_record_ids) ? item.evidence_record_ids.map(String) : [];\n    const linked = original.filter(id => validIds.has(id));\n    invalidReferenceCount += original.length - linked.length;\n    return {...item, evidence_record_ids: linked, evidence_link_status: linked.length ? 'linked_to_collected_records' : 'no_source_link_test_hypothesis'};\n  });\n}\nconst counts = values => Object.entries(values.reduce((acc,v)=>{const k=String(v||'Not captured');acc[k]=(acc[k]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]);\nconst uniqueAdvertisers = new Set(records.map(r=>r.pageName).filter(Boolean)).size;\nconst formatCounts = counts(records.map(r=>r.mediaType));\nconst ctaCounts = counts(records.map(r=>r.cta));\nconst sourceCoverage = records.length ? Math.round(records.reduce((sum,r)=>sum + [r.pageName,r.headline,r.text,r.cta,r.mediaType,r.sourceUrl,r.thumbnailUrl,r.landingPage].filter(Boolean).length/8,0)/records.length*100) : 0;\nconst conceptGroups = new Map();\nfor (const record of records) {\n  const identityText = `${record.headline || ''} ${record.text || ''}`.trim();\n  const key = record.conceptKey || (identityText ? `${record.headline || ''}|${record.text || ''}|${record.mediaType || ''}` : '');\n  if (!key.trim()) continue;\n  const group = conceptGroups.get(key) || {ids:[],excerpt:record.headline || (record.text||'').slice(0,220),format:record.mediaType};\n  group.ids.push(record.sourceId);\n  conceptGroups.set(key,group);\n}\nconst repeatedConcepts = [...conceptGroups.entries()].filter(([,g])=>g.ids.length>1).sort((a,b)=>b[1].ids.length-a[1].ids.length).slice(0,8).map(([,g])=>({pattern:`Same normalized title/body/format appears in ${g.ids.length} collected ad records.`,record_ids:g.ids,evidence_excerpt:g.excerpt,confidence:'high',interpretation_type:'direct_record_repetition',evidence_excerpt_status:'matched_to_captured_copy'}));\nconst markerRules = [\n  ['Price or currency marker', /(?:₹\\s?\\d[\\d,.]*|\\b(?:INR|Rs\\.?)\\s?\\d[\\d,.]*)/gi],\n  ['Trial or discount wording', /\\b(?:trial|discount|offer|free|subscription|autopay|cancel anytime)\\b/gi],\n  ['Urgency wording', /\\b(?:limited time|ends soon|today only|last chance|hurry)\\b/gi],\n  ['AI or technology wording', /\\b(?:AI|artificial intelligence|machine learning)\\b/gi],\n  ['Social-proof quantity wording', /\\b\\d[\\d,.]*\\s?(?:k|m|crore|lakh)?\\s?(?:users|learners|downloads|students|customers)\\b/gi]\n];\nconst observedMarkers = markerRules.map(([label,regex])=>{\n  const matches=records.map(record=>{const text=`${record.headline||''} ${record.text||''}`;const match=text.match(new RegExp(regex.source,regex.flags));return match?{id:record.sourceId,excerpt:match.slice(0,3).join(' · ')}:null;}).filter(Boolean);\n  return matches.length?{pattern:label,record_ids:matches.map(x=>x.id),evidence_excerpt:matches.slice(0,4).map(x=>x.excerpt).join(' | '),confidence:'high',interpretation_type:'literal_copy_marker',evidence_excerpt_status:'matched_to_captured_copy'}:null;\n}).filter(Boolean);\nconst deterministic = {\n  summary:`Deterministic dataset summary of ${records.length} returned ads from ${uniqueAdvertisers} named advertisers. ${repeatedConcepts.length} repeated normalized creative concept groups were found. These are descriptions of captured records, not evidence of delivery or performance.`,\n  recurring_angles:[], creative_patterns:repeatedConcepts,\n  offer_patterns:observedMarkers.filter(x=>/Price|Trial|Urgency/.test(x.pattern)).map(x=>({observed_terms:[x.pattern],record_ids:x.record_ids,missing_terms:[],evidence_excerpt:x.evidence_excerpt,evidence_excerpt_status:x.evidence_excerpt_status})),\n  message_patterns:observedMarkers,\n  recommendations:[{action:'Inspect repeated concepts and exact copy markers before briefing a new variant.',rationale:'Text repetition and keyword presence are descriptive observations; they do not demonstrate effectiveness or consumer response.',evidence_record_ids:[...new Set([...repeatedConcepts.flatMap(x=>x.record_ids),...observedMarkers.flatMap(x=>x.record_ids)])].slice(0,30),type:'observation_follow_up'}],\n  evidence_gaps:['No verified spend, reach, impressions, clicks, conversions or revenue data was supplied.','Literal word/price markers do not verify offer terms, legal compliance, factual claims or audience response.','Visual/audio interpretation is not available from this text-only Ad Library dataset.']\n};\nlet analysis = deterministic;\nlet analysisMode = 'deterministic_fallback';\nif (model) {\n  const sanitized = {\n    ...model,\n    recurring_angles: cleanFindingList(model.recurring_angles),\n    creative_patterns: cleanFindingList(model.creative_patterns),\n    offer_patterns: cleanFindingList(model.offer_patterns),\n    message_patterns: cleanFindingList(model.message_patterns),\n    recommendations: cleanRecommendations(model.recommendations),\n    evidence_gaps: Array.isArray(model.evidence_gaps) ? model.evidence_gaps.map(String) : []\n  };\n  if (invalidReferenceCount) sanitized.evidence_gaps.push(`${invalidReferenceCount} model-supplied record reference(s) did not exist in the collected dataset and were removed.`);\n  if (unmatchedExcerptCount) sanitized.evidence_gaps.push(`${unmatchedExcerptCount} model-supplied excerpt(s) did not exactly match captured ad copy; these remain explicitly marked unverified.`);\n  sanitized.evidence_gaps.push('Audience, emotion, persuasion and strategic explanations are interpretations or hypotheses, not measured user response.');\n  analysis = sanitized;\n  analysisMode = 'gemini_structured_synthesis';\n}\nreturn [{json:{\n  ...prepared, analysis, analysisMode, aiAnalysisCompleted:Boolean(model),\n  uniqueAdvertiserCount:uniqueAdvertisers, formatCounts, ctaCounts,\n  sourceMetadataCoveragePct:sourceCoverage,\n  scoringNote:'Source metadata coverage only; not a creative quality, campaign performance, CTR, ROAS, conversion, or lift score.',\n  generatedAt:new Date().toISOString(),\n  modelError:model?null:String(response.error?.message||response.message||'Gemini response missing or invalid; deterministic fallback used.').slice(0,500),\n  evidenceValidation:{invalidReferenceCount,unmatchedExcerptCount}\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "51776829-56a1-44e3-81cf-7349089ce75f",
+      "name": "Assemble AI or Deterministic Fallback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3160,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $json;\nreturn [{json:{\n  ...source,\n  analysis:{\n    summary:'No live competitor records were available for this run. ADPULSE did not substitute fictional or cached ads. Resolve the collection issue and retry.',\n    recurring_angles:[], creative_patterns:[], offer_patterns:[], message_patterns:[],\n    recommendations:[{action:'Retry the actor run after checking Apify credentials, actor status and dataset response handling.',rationale:'No conclusions can be drawn without source records.',evidence_record_ids:[],type:'observation_follow_up'}],\n    evidence_gaps:['No source ad records were returned.','No AI interpretation was attempted because the evidence set was empty.']\n  },\n  analysisMode:'collection_unavailable', aiAnalysisCompleted:false,\n  uniqueAdvertiserCount:0, formatCounts:[], ctaCounts:[], sourceMetadataCoveragePct:0,\n  scoringNote:'No records available. No score or creative-performance inference has been produced.',\n  generatedAt:new Date().toISOString()\n}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "30cf7c82-2b20-40a0-97a9-ceefc285bf52",
+      "name": "Build No-Data Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2700,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst arr = v => Array.isArray(v) ? v : [];\nconst safeLink = value => { try { const u = new URL(String(value)); return ['https:','http:'].includes(u.protocol) ? esc(u.href) : '#'; } catch { return '#'; } };\nconst list = (items, render) => items.length ? `<ul>${items.map(render).join('')}</ul>` : '<p class=\"muted\">No supported findings returned.</p>';\nconst barRows = (items, total) => items.length ? items.slice(0,6).map(([label,count]) => `<div class=\"barrow\"><span>${esc(label)}</span><i><b style=\"width:${Math.max(0,Math.min(100,total?count/total*100:0))}%\"></b></i><strong>${count}</strong></div>`).join('') : '<p class=\"muted\">No data</p>';\nconst records = arr(d.records);\nconst a = d.analysis || {};\nconst recurring = arr(a.recurring_angles);\nconst patterns = arr(a.creative_patterns);\nconst offers = arr(a.offer_patterns);\nconst message = arr(a.message_patterns);\nconst recs = arr(a.recommendations);\nconst evidenceGaps = arr(a.evidence_gaps);\nconst rows = records.map(r=>`<tr><td>${esc(r.pageName)}</td><td>${esc(r.headline || r.text?.slice(0,220))}</td><td>${esc(r.mediaType)}</td><td>${r.isActive === true ? 'Active' : r.isActive === false ? 'Inactive' : 'Not captured'}</td><td>${esc(r.daysActive ?? 'Not captured')}</td><td>${esc(r.startDate || 'Not captured')}</td><td>${esc(r.cta || 'Not captured')}</td><td><a href=\"${safeLink(r.sourceUrl)}\" rel=\"noreferrer\">Ad Library</a></td></tr>`).join('');\nconst modeLabel = d.analysisMode === 'gemini_structured_synthesis' ? 'Gemini structured synthesis' : d.analysisMode === 'deterministic_fallback' ? 'Deterministic fallback' : 'Collection unavailable';\nconst theme = `\n@page{size:A4;margin:16mm}*{box-sizing:border-box}body{font:13px/1.5 Inter,Arial,sans-serif;color:#e8eee9;background:#101511;margin:0}main{max-width:980px;margin:auto;padding:30px}.kicker{font-size:10px;letter-spacing:.18em;color:#a6d86d;font-weight:700}.hero{padding:24px;border:1px solid #344137;border-radius:16px;background:#172019}.hero h1{font-size:30px;line-height:1.1;margin:10px 0}.muted,.note{color:#a7b2a9}.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.pill{padding:5px 9px;border:1px solid #455447;border-radius:20px;font-size:10px}.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.tile{padding:14px;border:1px solid #354137;border-radius:12px;background:#19211b}.tile b{font-size:22px;display:block}.tile span{font-size:9px;letter-spacing:.12em;color:#a9b5aa}.section{margin:18px 0;padding:18px;border:1px solid #334036;border-radius:14px;background:#151d17}.section h2{font-size:15px;margin:0 0 10px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.barrow{display:grid;grid-template-columns:120px 1fr 25px;gap:8px;align-items:center;margin:8px 0;font-size:11px}.barrow i{height:7px;background:#27342a;border-radius:9px;overflow:hidden}.barrow i b{height:100%;display:block;background:#a6d86d}.barrow strong{text-align:right}.finding{padding:10px 0;border-bottom:1px solid #2f3a31}.finding:last-child{border-bottom:0}.finding h3{font-size:12px;margin:0 0 4px}.evidence{font-size:10px;color:#a7b2a9}.tag{color:#c5dfa5;font-size:9px;letter-spacing:.08em}table{border-collapse:collapse;width:100%;font-size:10px;word-break:break-word}th,td{border-bottom:1px solid #344137;text-align:left;padding:7px;vertical-align:top}th{color:#a9c990;font-size:9px;letter-spacing:.1em}a{color:#b7dc8e}footer{font-size:10px;color:#95a297;margin:20px 0 0}.warning{border-left:3px solid #c4a364;background:#2a261b;padding:12px;color:#e6d7b1;border-radius:7px;font-size:11px}@media print{body{background:#fff;color:#202820}.hero,.section,.tile{background:#fff;color:#202820;border-color:#cbd5cc}.muted,.note,footer,.evidence{color:#59645b}.barrow i{background:#edf1ed}.barrow i b{background:#6e9e43}.warning{background:#fff8e8;color:#493d21}.pill{border-color:#ccd5ce}}\n`;\nconst fallbackWarning = d.analysisMode === 'collection_unavailable' ? `<div class=\"warning\">Live collection did not complete. This report contains no substituted sample ads. ${esc(d.collectionWarning || 'No source records were returned.')}</div>` : d.analysisMode === 'deterministic_fallback' ? `<div class=\"warning\">Gemini was unavailable or returned invalid structured output. This report uses deterministic source-field summaries only; it does not present them as AI analysis.</div>` : '';\nconst html = `<!doctype html><html><head><meta charset=\"utf-8\"><title>ADPULSE Creative Intelligence Report</title><style>${theme}</style></head><body><main>\n<div class=\"hero\"><div class=\"kicker\">ADPULSE · CREATIVE INTELLIGENCE</div><h1>Competitor creative<br>research report</h1><p>${esc(d.sourceLabel || 'Competitor research')} · Generated ${esc(d.generatedAt || new Date().toISOString())}</p><div class=\"meta\"><span class=\"pill\">${esc(modeLabel)}</span><span class=\"pill\">${records.length} source records</span><span class=\"pill\">${esc(d.collectionStatus || 'source data')}</span></div></div>\n${fallbackWarning}\n<div class=\"tiles\"><div class=\"tile\"><b>${records.length}</b><span>RETURNED ADS</span></div><div class=\"tile\"><b>${Number(d.distinctCreativeCount || new Set(records.map(r=>r.conceptKey)).size)}</b><span>TEXT/FORMAT CONCEPTS</span></div><div class=\"tile\"><b>${Number(d.uniqueAdvertiserCount || new Set(records.map(r=>r.pageName).filter(Boolean)).size)}</b><span>NAMED ADVERTISERS</span></div><div class=\"tile\"><b>${Number(d.sourceMetadataCoveragePct || 0)}%</b><span>SOURCE FIELD COVERAGE</span></div></div>\n<section class=\"section\"><h2>Executive interpretation</h2><p>${esc(a.summary || 'No interpretation returned.')}</p><p class=\"note\">This report describes captured ad-library records. Ad counts, days active, repeated concepts and source-field coverage do not establish spend, delivery, reach, engagement, effectiveness, market share or causal impact.</p></section>\n<div class=\"cols\"><section class=\"section\"><h2>Creative format distribution</h2>${barRows(d.formatCounts || [], records.length)}<p class=\"note\">Counts reflect the returned dataset only.</p></section><section class=\"section\"><h2>Captured CTA labels</h2>${barRows(d.ctaCounts || [], records.length)}<p class=\"note\">Missing CTA metadata is not inferred from spoken or written ad copy.</p></section></div>\n<section class=\"section\"><h2>Recurring angles · ${recurring.length}</h2>${list(recurring,x=>`<li class=\"finding\"><h3>${esc(x.angle || x)}</h3><div class=\"evidence\">${esc(x.interpretation_type || 'Interpretation')} · ${esc(x.confidence || 'confidence not returned')} · Excerpt status: ${esc(x.evidence_excerpt_status || 'not checked')} · Records: ${esc(arr(x.record_ids).join(', ') || 'not linked')}</div>${x.evidence_excerpt?`<p>“${esc(x.evidence_excerpt)}”</p>`:''}</li>`)}</section>\n<section class=\"section\"><h2>Creative patterns · ${patterns.length}</h2>${list(patterns,x=>`<li class=\"finding\"><h3>${esc(x.pattern || x)}</h3><div class=\"evidence\">${esc(x.confidence || 'confidence not returned')} · Excerpt status: ${esc(x.evidence_excerpt_status || 'not checked')} · Records: ${esc(arr(x.record_ids).join(', ') || 'not linked')}</div>${x.evidence_excerpt?`<p>“${esc(x.evidence_excerpt)}”</p>`:''}</li>`)}</section>\n<section class=\"section\"><h2>Offer and message patterns</h2>${list(offers,x=>`<li class=\"finding\"><b>${esc(arr(x.observed_terms).join(' · ') || 'Offer detail')}</b><p>Unresolved terms: ${esc(arr(x.missing_terms).join(' · ') || 'None returned')}</p><div class=\"evidence\">Excerpt status: ${esc(x.evidence_excerpt_status || 'not checked')} · Records: ${esc(arr(x.record_ids).join(', '))}</div></li>`)}${list(message,x=>`<li class=\"finding\"><b>${esc(x.pattern || 'Message pattern')}</b><p>${esc(x.evidence_excerpt || '')}</p><div class=\"evidence\">Excerpt status: ${esc(x.evidence_excerpt_status || 'not checked')} · Records: ${esc(arr(x.record_ids).join(', '))}</div></li>`)}</section>\n<section class=\"section\"><h2>Recommendations</h2>${list(recs,x=>`<li class=\"finding\"><h3>${esc(x.action || x)}</h3><p>${esc(x.rationale || '')}</p><div class=\"evidence\">${esc(x.type || 'Recommendation')} · Evidence records: ${esc(arr(x.evidence_record_ids).join(', ') || 'none linked')}</div></li>`)}</section>\n${d.evidenceValidation ? `<section class=\"section\"><h2>Evidence validation</h2><p>${Number(d.evidenceValidation.invalidReferenceCount||0)} invalid record references removed · ${Number(d.evidenceValidation.unmatchedExcerptCount||0)} unverified model excerpts retained with warning labels.</p></section>` : ''}\n<section class=\"section\"><h2>Evidence gaps and limitations</h2>${list(evidenceGaps,x=>`<li>${esc(x)}</li>`)}</section>\n<section class=\"section\"><h2>Source records</h2><table><thead><tr><th>ADVERTISER</th><th>HEADLINE / COPY</th><th>FORMAT</th><th>STATUS</th><th>DAYS ACTIVE</th><th>START DATE</th><th>CTA</th><th>SOURCE</th></tr></thead><tbody>${rows || '<tr><td colspan=\"8\">No source records were collected.</td></tr>'}</tbody></table></section>\n<footer>Generated by ADPULSE. AI synthesis is interpretive and must be checked against the linked source records. No performance outcome is predicted. Source status: ${esc(d.collectionStatus || 'unknown')} · Analysis mode: ${esc(d.analysisMode || 'unknown')}.</footer></main></body></html>`;\nreturn [{json:{html, report:d}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "7bae87dc-2118-4dd7-9e13-ba688bc51e30",
+      "name": "Build HTML Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3390,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toTextFile",
+        "sourceProperty": "html",
+        "options": {
+          "fileName": "adpulse-creative-intelligence-report.html",
+          "mimeType": "text/html"
+        }
+      },
+      "id": "06266cb7-78de-461c-a05d-dbf2660390dc",
+      "name": "HTML to File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        3620,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gotenberg:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "reportPdf"
+            }
+          }
+        }
+      },
+      "id": "a296eda4-35d1-4887-9aa9-1e971ab8143b",
+      "name": "Gotenberg PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3850,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "inputFieldName": "reportPdf",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/pdf"
+              },
+              {
+                "name": "Content-Disposition",
+                "value": "attachment; filename=\"adpulse-creative-intelligence-report.pdf\""
+              }
+            ]
+          }
+        }
+      },
+      "id": "bd9b0510-00fb-4cf8-88b8-5b84f397c752",
+      "name": "Return PDF",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        4080,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "actor-should-poll",
+              "leftValue": "={{$json.shouldPoll}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "actor-still-running-v16",
+      "name": "Actor Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const state = $json;\nconst pollCount = Number(state.pollCount || 0) + 1;\nreturn [{json:{...state, pollCount}}];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "increment-actor-poll-v16",
+      "name": "Increment Actor Poll",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        680
+      ]
+    }
+  ],
+  "connections": {
+    "ADPULSE Intake": {
+      "main": [
+        [
+          {
+            "node": "Validate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request": {
+      "main": [
+        [
+          {
+            "node": "Start Apify Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Apify Run": {
+      "main": [
+        [
+          {
+            "node": "Resolve Actor Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Actor Run": {
+      "main": [
+        [
+          {
+            "node": "Actor Run ID Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actor Run ID Available?": {
+      "main": [
+        [
+          {
+            "node": "Increment Actor Poll",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Collection Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Actor Completion": {
+      "main": [
+        [
+          {
+            "node": "Gate Actor Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate Actor Status": {
+      "main": [
+        [
+          {
+            "node": "Actor Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actor Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Get Apify Dataset Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Actor Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Apify Dataset Items": {
+      "main": [
+        [
+          {
+            "node": "Normalize Ad Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Ad Records": {
+      "main": [
+        [
+          {
+            "node": "Has Source Records?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collection Fallback": {
+      "main": [
+        [
+          {
+            "node": "Has Source Records?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Source Records?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Gemini Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build No-Data Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Gemini Analysis": {
+      "main": [
+        [
+          {
+            "node": "Gemini Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Intelligence": {
+      "main": [
+        [
+          {
+            "node": "Assemble AI or Deterministic Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble AI or Deterministic Fallback": {
+      "main": [
+        [
+          {
+            "node": "Build HTML Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build No-Data Report": {
+      "main": [
+        [
+          {
+            "node": "Build HTML Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build HTML Report": {
+      "main": [
+        [
+          {
+            "node": "HTML to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML to File": {
+      "main": [
+        [
+          {
+            "node": "Gotenberg PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gotenberg PDF": {
+      "main": [
+        [
+          {
+            "node": "Return PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actor Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Increment Actor Poll",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Collection Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Actor Poll": {
+      "main": [
+        [
+          {
+            "node": "Wait for Actor Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  },
+  "versionId": "94dfee08-2779-4a19-a10d-8ad83956e4d5",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

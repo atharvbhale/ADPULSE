@@ -1,0 +1,17 @@
+.env
+**/.env
+.venv
+**/.venv
+node_modules
+**/node_modules
+dist
+**/dist
+__pycache__
+**/__pycache__
+.pytest_cache
+.ruff_cache
+data/*.db
+media/*
+!media/.gitkeep
+*.zip
+.git
