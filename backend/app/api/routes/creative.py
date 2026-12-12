@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -32,7 +32,7 @@ from app.services.source_material import build_captured_copy_text, resolve_analy
 from app.services.tenant import get_accessible_ad
 from app.services.media_storage import (
     MediaStorageError, delete_media, iter_media, materialize_media,
-    media_exists, media_response_headers, save_media,
+    media_exists, media_response_headers, parse_byte_range, save_media,
 )
 
 
@@ -56,6 +56,42 @@ def latest_asset(db: Session, ad_id: int):
         select(AdMediaAsset)
         .where(AdMediaAsset.ad_id == ad_id)
         .order_by(AdMediaAsset.created_at.desc())
+    )
+
+
+def _media_file_response(request: Request, asset: AdMediaAsset):
+    try:
+        if not media_exists(asset.storage_name):
+            raise HTTPException(404, "Stored media file is missing")
+    except MediaStorageError as exc:
+        raise HTTPException(503, "Media storage is temporarily unavailable") from exc
+
+    try:
+        byte_range = parse_byte_range(request.headers.get("range"), asset.byte_size)
+    except ValueError as exc:
+        raise HTTPException(
+            416,
+            "Requested media byte range is not satisfiable",
+            headers={"Content-Range": f"bytes */{asset.byte_size}", "Accept-Ranges": "bytes"},
+        ) from exc
+
+    if byte_range is None:
+        start, end = 0, None
+        content_length = asset.byte_size
+        status_code = 200
+        headers = media_response_headers(asset.filename, content_length)
+    else:
+        start, end = byte_range
+        content_length = end - start + 1
+        status_code = 206
+        headers = media_response_headers(asset.filename, content_length)
+        headers["Content-Range"] = f"bytes {start}-{end}/{asset.byte_size}"
+
+    return StreamingResponse(
+        iter_media(asset.storage_name, start=start, end=end),
+        status_code=status_code,
+        media_type=asset.mime_type,
+        headers=headers,
     )
 
 
@@ -716,6 +752,7 @@ def get_media_metadata(
 @router.get("/{ad_id}/media/file")
 def get_media_file(
     ad_id: int,
+    request: Request,
     context: AuthContext = Depends(get_current_context),
     db: Session = Depends(get_db)
 ):
@@ -729,17 +766,7 @@ def get_media_file(
             "No media uploaded for this ad"
         )
 
-    try:
-        if not media_exists(asset.storage_name):
-            raise HTTPException(404, "Stored media file is missing")
-    except MediaStorageError as exc:
-        raise HTTPException(503, "Media storage is temporarily unavailable") from exc
-
-    return StreamingResponse(
-        iter_media(asset.storage_name),
-        media_type=asset.mime_type,
-        headers=media_response_headers(asset.filename, asset.byte_size),
-    )
+    return _media_file_response(request, asset)
 
 
 @router.get("/{ad_id}/analyses/{analysis_id}/media")
@@ -786,6 +813,7 @@ def get_analysis_media_metadata(
 def get_analysis_media_file(
     ad_id: int,
     analysis_id: int,
+    request: Request,
     context: AuthContext = Depends(get_current_context),
     db: Session = Depends(get_db),
 ):
@@ -805,14 +833,4 @@ def get_analysis_media_file(
     ))
     if asset is None:
         raise HTTPException(404, "The media asset for this analysis was not found")
-    try:
-        if not media_exists(asset.storage_name):
-            raise HTTPException(404, "Stored media file is missing")
-    except MediaStorageError as exc:
-        raise HTTPException(503, "Media storage is temporarily unavailable") from exc
-
-    return StreamingResponse(
-        iter_media(asset.storage_name),
-        media_type=asset.mime_type,
-        headers=media_response_headers(asset.filename, asset.byte_size),
-    )
+    return _media_file_response(request, asset)
