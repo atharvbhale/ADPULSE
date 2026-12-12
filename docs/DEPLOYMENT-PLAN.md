@@ -1,60 +1,64 @@
 # ADPULSE deployment preparation
 
-This branch is intentionally isolated from `main`. It records verified deployment findings and requirements. No cloud resources have been created and no public deployment has been performed.
+This work is isolated on the `deployment` branch. The `main` branch has not been modified or merged. No cloud account, VM, bucket, DNS record or Pages environment has been provisioned, so this is prepared deployment infrastructure rather than a live deployment.
 
-## Verified repository architecture
+## Existing application architecture
 
-- React 19 + TypeScript + Vite frontend; `VITE_API_URL` is embedded at frontend build time.
-- FastAPI backend with PostgreSQL/SQLAlchemy and Alembic migrations.
-- A separate database-polling worker. It claims jobs with `FOR UPDATE SKIP LOCKED`, heartbeats leases and recovers expired jobs.
-- Gemini-powered analysis.
-- Uploaded image/video assets are written to `MEDIA_DIR`; API and worker both mount the same local Docker volume in Compose.
-- n8n and Gotenberg are separate Compose services. Gotenberg is wired into the n8n container; it is not currently a standalone FastAPI PDF endpoint based on the inspected routes.
-- The checked-in Compose stack does not include Redis. Do not add Redis as a deployment dependency unless the application is deliberately refactored to use it.
+- React 19 + TypeScript + Vite frontend.
+- FastAPI backend, PostgreSQL, SQLAlchemy and Alembic.
+- Separate DB-polling worker using row locks, job leases, heartbeats and retry/recovery logic.
+- Gemini-powered creative analysis.
+- Uploaded image/video media, including historical analysis asset versions.
+- n8n webhook workflow integrating Apify, Gemini and Gotenberg.
 
-## Deployment blockers and design decisions
+Redis is not a dependency of the current Compose architecture. The worker polls PostgreSQL directly.
 
-1. **Persistent worker:** the worker polls every few seconds. It needs an always-running worker service or a deliberate event/job-triggered redesign. A scale-to-zero API or run-to-completion job is not a drop-in replacement.
-2. **Persistent media:** upload, media serving, analysis and historical analysis media all read/write `settings.media_dir`. Replace this with a storage adapter (local filesystem for development, S3-compatible object storage for production) and preserve authenticated access and historical asset identity. Do not expose a public bucket.
-3. **Database migrations:** the backend Dockerfile currently runs `alembic upgrade head` as part of API container startup. For a multi-replica deployment, move migrations to a one-off release step to avoid concurrent migration races. Verify the migration head and PostgreSQL behavior before cutover.
-4. **Authentication:** frontend requests use `credentials: 'include'` and send the CSRF header. Production config must use HTTPS, secure cookies, exact `ALLOWED_ORIGINS`, credentialed CORS and a browser-tested SameSite/domain setup. Separate Pages and API domains may be treated as third-party cookies by browsers; prefer same-site custom subdomains or a same-origin proxy where possible.
-5. **Frontend:** set `VITE_API_URL` to the permanent API base URL including `/api/v1` at build time. A localhost value will break remote users.
-6. **n8n/Gotenberg:** these are present in Compose for automation. Decide whether public production automation is in scope; if yes, deploy and secure them separately with persistent n8n data and a secret encryption key. Do not assume a free serverless API automatically hosts them.
-7. **Secrets:** keep Gemini, Meta, database, object-storage and n8n secrets in platform secret stores. Never commit `.env`.
+## Changes implemented on this branch
 
-## Hosting shape to evaluate
+1. **Durable media adapter:** local filesystem for development; private S3-compatible storage for production (R2-compatible). The database keeps the same media object keys and no schema migration is needed for the new backend.
+2. **Authenticated media delivery:** current and historical media routes stream through the API; private objects are never made public. HTTP byte-range requests are supported so video playback remains seekable.
+3. **Analysis compatibility:** S3 media is materialized in a local temp cache when ffprobe/Gemini require a filesystem path.
+4. **Safe media migration:** `backend/scripts/migrate_media_to_s3.py` verifies each local asset against database byte size and SHA-256, uploads under the same key, verifies the remote object and never deletes source files.
+5. **One-off schema migration:** API container startup no longer runs Alembic. Compose starts a one-shot `migrate` service and API waits for its successful completion.
+6. **Same-origin mobile auth:** Cloudflare Pages Functions forward `/api/*`, `/health` and `/ready` to the HTTPS API origin. The backend requires a private shared secret for application traffic; the browser stores its secure HttpOnly session cookie on the Pages origin. This avoids relying on third-party cookies across different domains.
+7. **Production validation:** production settings require HTTPS, secure cookies, explicit HTTPS allowed origins, the private Pages proxy secret and private S3 storage. Local development still defaults to filesystem media.
+8. **Oracle deployment overlay:** optional Caddy HTTPS reverse proxy, API host and n8n host, while Pages serves the frontend. PostgreSQL, API and n8n's direct port remain private/loopback-bound; Gotenberg is internal-only.
+9. **n8n protection:** the Oracle runbook describes setting a Header Auth credential on the workflow's inbound Webhook node before activating it, to prevent anonymous use of Apify/Gemini resources.
+10. **CI:** backend tests, module compilation, Compose validation, Oracle overlay validation, ARM64 image-manifest checks, backend container build, Pages proxy tests and frontend build.
 
-- Frontend: existing Cloudflare Pages deployment.
-- API: a container host with HTTPS, configurable health checks, request/body limits and environment secrets.
-- Database: managed PostgreSQL with backups and a tested restore path.
-- Worker: persistent worker process with controlled concurrency and graceful shutdown.
-- Media: private S3-compatible object storage, using authenticated API access or short-lived signed URLs.
-- n8n/Gotenberg: separate services only if those automations are part of the public product scope.
+## Target deployment shape
 
-Provider selection must account for region, worker uptime, persistent storage, egress, backups, free-tier sleep/quotas and billing requirements. A ₹0/month deployment cannot be guaranteed for continuous worker availability and production-grade persistence.
+- **Frontend:** existing Cloudflare Pages project, configured with root `frontend`, build command `npm run build`, output `dist`, and `VITE_API_URL=/api/v1`.
+- **API:** FastAPI container on an Oracle ARM64 VM, behind Caddy HTTPS and only reachable for application requests through the Pages Function shared-secret proxy.
+- **Worker:** always-running Compose worker on the same VM, preserving current database polling and leases.
+- **Database:** PostgreSQL container on private Compose networking, with external backups/restores to be configured.
+- **Media:** private Cloudflare R2 bucket, using S3 credentials only on the API/worker backend.
+- **Automation:** n8n with HTTPS host for its UI and webhook, protected owner login and inbound Header Auth; Gotenberg stays private to the Compose network.
 
-## Required end-to-end tests
+Oracle Always Free capacity is a low-cost demo target, not an availability guarantee. Capacity may be unavailable and idle instances may be reclaimed; a single VM is a single point of failure. There is no guaranteed zero-cost production SLA.
 
-- Register, log in, refresh session and log out from the deployed frontend origin.
-- Verify cookie acceptance and CSRF-protected writes in current desktop and mobile browsers.
-- Upload image and MP4; retrieve both through authenticated media endpoints.
-- Start analysis; confirm worker claims, heartbeats, completes and recovers a deliberately interrupted job.
-- Confirm historical analysis still retrieves the exact media asset version.
-- Validate Gemini calls, API limits/timeouts, n8n webhooks and Gotenberg only if enabled.
-- Run Alembic migration once, verify `/ready`, and test database/media backup restoration.
-
-## Status
+## Verification status
 
 - [x] Created isolated `deployment` branch from `main`.
-- [x] Added this deployment audit document.
-- [x] Verified worker, auth, media, Docker Compose and frontend API configuration paths.
-- [x] Implement optional private S3-compatible object-storage adapter; local filesystem remains available for development.
-- [x] Route uploads, authenticated previews and historical media retrieval through the storage adapter; materialize cloud objects locally only for ffprobe/Gemini processing.
-- [x] Add an integrity-checked utility to migrate existing local media to object storage without deleting source files.
-- [x] Separate Alembic migration execution from API container startup; Compose runs a one-off migration service before the API.
-- [x] Add local storage adapter tests.
-- [ ] Execute automated tests and container builds; current branch has not yet been run in a real environment.
-- [ ] Add provider-specific deployment manifests/configuration.
-- [ ] Deploy infrastructure and verify mobile + desktop end-to-end behavior before opening a reviewable PR.
+- [x] Added deployment audit and operator runbooks.
+- [x] Added private S3-compatible media storage while retaining local development storage.
+- [x] Updated media upload, authenticated preview, historical playback and HTTP byte-range behavior.
+- [x] Added integrity-checked local-media-to-object-storage migration utility.
+- [x] Separated Alembic migrations from API startup; added a one-off Compose migration service.
+- [x] Added Pages same-origin proxy and production backend shared-secret enforcement.
+- [x] Fixed frontend health/readiness URL routing for the Pages proxy.
+- [x] Added Oracle Caddy overlay, API/n8n hostnames and production env template.
+- [x] Added n8n public webhook hosting instructions and mandatory Header Auth setup before activation.
+- [x] Backend CI run recorded 101 passed, 1 skipped (optional video fixture missing).
+- [x] Compose base and Oracle overlay have passed CI config validation.
+- [x] CI confirmed ARM64 manifests for PostgreSQL, n8n, Gotenberg and Caddy.
+- [ ] Complete latest full CI run (backend container, proxy tests and frontend build).
+- [ ] Test Docker build and runtime on an actual Oracle ARM64 VM.
+- [ ] Provision OCI VM, R2 bucket, DNS, Pages variables/secrets and API/worker secrets.
+- [ ] Restore/seed production data if needed; migrate existing media before traffic cutover.
+- [ ] Verify real desktop/mobile login, image/video upload and seeking, analysis worker, historical media, n8n authenticated webhook, Gotenberg PDF output and database/media restoration.
+- [ ] Open a reviewable PR; do not merge automatically.
 
-Do not merge this branch into `main` until the deployment changes have been tested and reviewed.
+## Release rule
+
+Do not merge this branch into `main` until CI is green, cloud integration tests have passed and the owner has reviewed the deployment. Keep secrets out of Git and do not delete local database/media volumes until production restore and verification are complete.
