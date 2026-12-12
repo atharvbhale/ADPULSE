@@ -1,11 +1,11 @@
 services:
   n8n:
     environment:
-      N8N_HOST: ${N8N_PUBLIC_HOST:?Set N8N_PUBLIC_HOST}
-      N8N_PROTOCOL: https
-      N8N_EDITOR_BASE_URL: https://${N8N_PUBLIC_HOST}/
-      WEBHOOK_URL: https://${N8N_PUBLIC_HOST}/
-      N8N_SECURE_COOKIE: "true"
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      N8N_EDITOR_BASE_URL: http://localhost:5678/
+      WEBHOOK_URL: https://${N8N_WEBHOOK_HOST}/
+      N8N_SECURE_COOKIE: "false"
       N8N_PROXY_HOPS: "1"
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
 
@@ -19,7 +19,7 @@ services:
     restart: unless-stopped
     environment:
       ADPULSE_API_HOST: ${ADPULSE_API_HOST:?Set ADPULSE_API_HOST to the DNS name pointing at this VM}
-      N8N_PUBLIC_HOST: ${N8N_PUBLIC_HOST:?Set N8N_PUBLIC_HOST to the DNS name pointing at this VM}
+      N8N_WEBHOOK_HOST: ${N8N_WEBHOOK_HOST:?Set N8N_WEBHOOK_HOST to the DNS name pointing at this VM}
     ports:
       - "80:80"
       - "443:443"
