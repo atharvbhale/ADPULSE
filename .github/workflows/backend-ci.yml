@@ -70,7 +70,7 @@ jobs:
         run: docker compose --file docker-compose.yml --file docker-compose.oracle.yml config --quiet
       - name: Verify Oracle VM base images support ARM64
         run: |
-          for image in postgres:16-alpine n8nio/n8n:1.123.0 gotenberg/gotenberg:8 caddy:2-alpine; do
+          for image in postgres:16-alpine n8nio/n8n:1.123.106 gotenberg/gotenberg:8 caddy:2-alpine; do
             echo "Checking linux/arm64 manifest for $image"
             docker buildx imagetools inspect "$image" | grep -q "linux/arm64"
           done
