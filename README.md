@@ -1,107 +1,202 @@
-# ADPULSE v1.6.0
+# ADPULSE
 
-**Proof-first creative review and experiment-learning workspace**
+### Understand the creative. Question the evidence. Improve the next experiment.
 
-ADPULSE helps a performance-marketing team inspect an advertising creative, trace observations to source material, review findings, turn accepted findings into experiments, and retain observed results and learnings. It is not an attribution platform and does not predict CTR, ROAS, revenue, conversions or campaign lift.
+**ADPULSE is a creative intelligence workspace for performance-marketing teams.**
 
-> **Release status:** v1.6.0 submission release candidate. Backend regression suite: **87 passed, 1 skipped**. The updated n8n workflow JSON and Code-node syntax were statically checked. Full frontend dependency installation/build, target Docker Compose, live Apify, live Gemini, Gotenberg PDF and browser end-to-end acceptance remain unverified here. Do not describe this archive as production-certified. See `docs/TEST-REPORT-v1.6.0.md` and `docs/UPGRADE-v1.6.0.md`.
+When an advertisement performs well—or fails to—there is usually more to understand than the numbers in an ad dashboard. What did the creative communicate? Was the offer clear? Which parts of the message deserve attention? What should the team test next?
 
-## Product workflow
+ADPULSE is being built to help answer those questions.
 
-1. Create an organisation and workspace.
-2. Add a creative through authorised copy/media capture or a Meta Ad Library reference.
-3. Run Creative X-Ray with the configured Gemini API key and worker.
-4. Inspect source-linked observations, quote checks, evidence limitations and timestamps.
-5. Add workspace/brand-specific product facts; facts remain user-provided unless independently checked.
-6. Accept, edit or reject individual findings.
-7. Turn an accepted finding into an opportunity and a tracked experiment.
-8. Add control/variant records, enter observed results or import a CSV, and record a learning.
+It brings creative analysis, source-linked observations, human review and experiment tracking into one workflow. Instead of treating an AI-generated opinion as the final answer, it gives marketers a way to inspect findings, challenge them and turn useful observations into experiments.
 
-## Cumulative release milestones
+**[Live Application](https://adpulse-dgb.pages.dev) · [GitHub Repository](https://github.com/atharvbhale/ADPULSE)**
 
-### v1.3.0 — Trust and reliability
+> **Project status:** ADPULSE v1.6.0 — submission release candidate. This is an actively developed product prototype, not a production-certified SaaS platform. The live demonstration uses a temporary backend setup and may not always be available.
 
-- Product offer requirements are contextual: trial duration applies to trials; renewal/billing/cancellation checks apply only where recurring terms are relevant.
-- Quote matching distinguishes ad copy, model transcript and model OCR. Model transcript/OCR matches are not represented as independent truth verification.
-- Evidence timestamps are checked against the analysed asset duration; invalid intervals are marked and confidence is lowered.
-- Video sampling gives denser attention to the opening hook and spreads remaining samples across the creative within the configured cap.
-- `/ready` compares database revisions with the actual Alembic script heads.
-- Demo entry no longer logs out an authenticated real user.
-- Login throttling, stable per-session CSRF derivation, password-hash upgrade on successful login, organisation-scoped public-ad identity and attempt-level token accounting were added.
+---
 
-### v1.4.0 — Creative intelligence workspace
+## Why ADPULSE?
 
-- Added persistent, workspace- and brand-scoped product facts.
-- Added persisted human evidence review decisions: accept, edit and reject.
-- Added persisted evidence-linked opportunities.
-- Added asset-version-specific historical media endpoints.
-- Reworked Creative Library and added a two-to-four creative comparison view.
-- Replaced the quiz-style Challenge interaction with evidence review actions.
-- Removed headline 0–100 persuasion/performance-style scoring from key UI surfaces in favour of source and dimension counts.
+Marketing teams have plenty of dashboards showing impressions, clicks and conversions. Understanding the creative itself is a different problem.
 
-### v1.5.0 — Experiment and learning workflow
+Creative feedback is often scattered across spreadsheets, team conversations, screenshots and individual opinions. Even when a team identifies a promising idea, the reasoning behind it can get lost before the next campaign.
 
-- Added experiment records, status transitions, variants, manual results and learning notes.
-- Added bounded CSV result import with validation and no partial insertion on malformed input.
-- Added tenant/workspace scoping across workflow resources.
-- Added explicit demo-mode sample-data messaging and multi-creative fictional sample records.
-- Demo edits are local to the browser and are illustrative; they do not create live Gemini analyses or real campaign metrics.
+ADPULSE explores a more structured approach:
 
-### v1.6.0 — Submission hardening and research reporting
+1. Inspect the advertising creative.
+2. Identify observations worth investigating.
+3. Trace those observations back to source material.
+4. Have a person review and validate the findings.
+5. Convert accepted findings into opportunities and experiments.
+6. Record what happened and preserve the learning.
 
-- Added source-aware Overview visualizations for saved source mix, creative-format metadata, captured CTA labels, represented advertisers and database save-date cadence.
-- Clarified that saved-record counts are not campaign delivery, market share or performance metrics.
-- Rebuilt the n8n competitor-research workflow around the Laptime Facebook Ad Library Scraper: asynchronous actor start, bounded run wait, dataset retrieval and `Accept-Encoding: identity`.
-- Normalized Laptime fields using `adArchiveId`, `pageName`, `title`, `body`, `ctaText`, `mediaType`, `publisherPlatforms`, `daysActive`, `thumbnailUrl`, `linkUrl` and `url`.
-- Added explicit no-data collection fallback and deterministic Gemini fallback. Neither path fabricates competitor records or claims deterministic output is AI analysis.
-- Improved the PDF with source counts, concept counts, source-field coverage, CTA/format distributions, evidence caveats and source links.
-- Bound host API, frontend and n8n ports to loopback by default. Apify/Gemini credentials are managed as n8n Header Auth credentials, not injected into the n8n container.
+The goal is not to replace a marketer's judgement. It is to give that judgement a better starting point and a more consistent process.
 
-These are code and workflow improvements; target-environment acceptance is still required.
+## What you can do with ADPULSE
 
-These are cumulative milestones in this package, not independently certified historical build artifacts.
+### 1. Creative Library
 
-## What is persisted
+Keep advertising creatives organised in a workspace. Add creatives through supported copy/media capture or a Meta Ad Library reference, and retain useful source information for later analysis.
 
-Live-mode API resources are backed by SQLAlchemy records and the additive Alembic migration `0002_workflow_records`:
+### 2. Creative X-Ray
 
-- Product facts (organisation, workspace and brand scoped)
-- Evidence review decisions and snapshots
-- Opportunities tied to reviewed evidence
-- Experiments and their variants
-- Experiment result observations
-- Learning notes
+Run an AI-assisted review of an advertising creative using the configured Gemini API.
 
-The new API router is mounted at `/api/v1/workflow`. Principal endpoints:
+Explore observations about the creative, inspect supporting source material, review quote matches and see where evidence is limited. The intention is to make analysis inspectable rather than present a model's output as unquestionable fact.
 
-- `GET/POST /product-facts`, `DELETE /product-facts/{id}`
-- `GET/POST /reviews`
-- `GET/POST /opportunities`
-- `GET/POST /experiments`, `PATCH /experiments/{id}`
-- `POST /experiments/{id}/variants`
-- `GET/POST /experiments/{id}/results`
-- `POST /experiments/{id}/results/import`
-- `GET/POST /learnings`
+### 3. Evidence Review
 
-All routes require the existing authenticated organisation context and apply workspace/tenant checks. CSV import has file-size/row bounds and validates metrics, dates, variants and finite numeric values. Imported results are observations only; no automatic winner declaration is made.
+Not every AI-generated observation deserves to become a marketing decision.
+
+Review individual findings and accept, edit or reject them. Decisions are persisted so the team can retain a record of what it considered useful.
+
+### 4. Creative Compare
+
+Compare two to four creatives in one workspace. Look for differences in messaging, structure, calls to action and other available creative information.
+
+### 5. Opportunities and Experiments
+
+Turn an accepted observation into an opportunity, then create an experiment around it.
+
+Record control and variant details, enter observed results manually or import a CSV, and document what the team learned.
+
+ADPULSE records these observations; it does not automatically declare a winning campaign from an AI score or a single metric.
+
+### 6. Research and Reporting
+
+The project also includes an n8n-based competitor-research workflow. It can collect records through an Apify Actor, normalise available fields, request Gemini synthesis and generate a PDF through Gotenberg.
+
+This workflow is a separate assessment integration. Its output is not automatically written into the core application's PostgreSQL database.
+
+---
+
+## How the workflow fits together
+
+```text
+Creative Source
+      |
+      v
+Creative Library
+      |
+      v
+Creative X-Ray
+      |
+      v
+Source-linked Findings
+      |
+      v
+Human Evidence Review
+      |
+      v
+Opportunity
+      |
+      v
+Experiment & Variants
+      |
+      v
+Observed Results
+      |
+      v
+Documented Learning
+```
+
+The important distinction is that AI analysis is only one stage. Review, experimentation and learning are part of the product workflow too.
+
+---
+
+## Where this could go: the startup opportunity
+
+ADPULSE is currently a working product prototype. The longer-term opportunity is to develop it into a subscription-based creative intelligence platform for agencies, in-house marketing teams and growing brands.
+
+These are potential future developments, not features being claimed as complete today.
+
+### 1. A connected advertising workspace
+
+Integrate with platforms such as Meta Ads, Google Ads and TikTok Ads through their authorised APIs.
+
+The aim would be to connect creative assets and campaign context, reducing manual imports and helping teams organise creative work across channels.
+
+### 2. Creative performance learning
+
+Connect reviewed creative observations with campaign measurements and experiment outcomes.
+
+Over time, teams could build a searchable history of what they tested, what happened and which creative decisions were worth repeating.
+
+Any performance conclusions would need appropriate attribution context, sample sizes and human interpretation.
+
+### 3. Creative intelligence across an organisation
+
+Develop organisation-level workspaces with team roles, review permissions, shared brand knowledge and approval workflows.
+
+An agency could manage multiple clients while keeping their data and creative histories separated.
+
+### 4. Creative knowledge and pattern discovery
+
+Build a searchable knowledge base across previously reviewed creatives and experiments.
+
+Teams could investigate recurring messaging patterns, creative approaches and previously tested ideas without relying on scattered documents or someone's memory.
+
+### 5. Client-ready reporting
+
+Add scheduled reports, shareable review pages, exportable experiment summaries and collaborative feedback.
+
+This could turn ADPULSE from an internal analysis tool into something agencies can use as part of their client service.
+
+### 6. A commercial SaaS platform
+
+Potential commercial development includes:
+
+- Subscription plans based on workspaces, usage or team size.
+- Usage limits and transparent AI-processing costs.
+- Organisation administration and team management.
+- Secure onboarding, invitations and account recovery.
+- Audit trails, data retention controls and deletion workflows.
+- Scalable job processing, monitoring and infrastructure.
+
+The long-term direction is a platform that helps teams move from creative guesswork to documented, evidence-informed experimentation.
+
+---
+
+## Technology
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite |
+| API | Python, FastAPI, Pydantic |
+| Database | PostgreSQL 16, SQLAlchemy 2 |
+| Migrations | Alembic |
+| AI | Google Gemini SDK |
+| Media processing | Pillow, FFmpeg, ffprobe |
+| Background processing | Separate Python worker |
+| Automation | n8n |
+| PDF generation | Gotenberg |
+| Deployment | Docker Compose, Cloudflare Pages |
+
+The backend uses server-side sessions, CSRF protection, password hashing and organisation/workspace-scoped resource checks.
 
 ## Architecture
 
-| Layer | Implementation |
-|---|---|
-| Frontend | React 19, TypeScript, Vite, Lucide and custom CSS |
-| API | FastAPI, Pydantic, SQLAlchemy 2 |
-| Identity | Server-side opaque sessions, CSRF protection, PBKDF2-HMAC-SHA256 |
-| Database | PostgreSQL 16 in Compose; SQLite supported for local tests/development |
-| Migrations | Alembic; cumulative migration `0002_workflow_records` |
-| AI | Google Gemini SDK with structured response validation and provider metadata where available |
-| Media | Local filesystem volume, Pillow/ffprobe/FFmpeg-assisted inspection |
-| Jobs | Separate worker with persisted job records, lease/heartbeat and retry handling |
-| Orchestration | Docker Compose: `db`, `api`, `worker`, `frontend` |
+The application is divided into a frontend, authenticated API, PostgreSQL database and background worker.
 
-## Local Docker run (Windows PowerShell)
+The worker handles persisted jobs with lease/heartbeat and retry handling. Workflow resources are stored through SQLAlchemy models and database migrations.
 
-Use your existing `.env`; do not overwrite it with `.env.example`. For a fresh install only, copy `.env.example` to `.env` and set a strong `POSTGRES_PASSWORD` privately. A Gemini API key is required for live model analysis; demo exploration does not require one.
+The n8n research workflow is kept separate from the core application API.
+
+## Running locally
+
+### Requirements
+
+- Python 3.12 or 3.13
+- Node.js 22
+- Docker Desktop
+- FFmpeg and ffprobe for video processing
+
+### Docker Compose
+
+Use your existing `.env` file. Do not overwrite it with `.env.example`.
+
+For a fresh installation only, copy the example configuration and set a strong database password privately.
 
 ```powershell
 docker compose config --services
@@ -110,16 +205,19 @@ docker compose ps
 Invoke-RestMethod http://localhost:8000/ready
 ```
 
-Open `http://localhost:3000`. Host services are bound to `127.0.0.1` by default and are not intended to be directly internet-facing. API docs are at `http://localhost:8000/docs`.
+Open:
 
-**Existing installation:** read `docs/UPGRADE-v1.6.0.md` before replacing files. This release adds no database migration. Preserve the existing Compose project name and named volumes. Never use `docker compose down -v`, `docker volume rm`, volume pruning or database reset commands.
+- Frontend: http://localhost:3000
+- API: http://localhost:8000
+- API documentation: http://localhost:8000/docs
 
-## Local development
+A Gemini API key is required for live model analysis. Demo exploration does not require one.
 
-Requirements: Python 3.12/3.13, Node 22, FFmpeg/ffprobe for video processing.
+### Local development
+
+Backend:
 
 ```powershell
-Copy-Item .env.example .env  # only for a genuinely fresh install
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
@@ -128,7 +226,7 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
 ```
 
-In another terminal:
+Frontend, in another terminal:
 
 ```powershell
 Set-Location frontend
@@ -136,48 +234,75 @@ npm ci
 npm run dev
 ```
 
-Run the worker in a third terminal using the same Python environment and server configuration:
+Worker, in a third terminal using the backend Python environment:
 
 ```powershell
 $env:PYTHONPATH = "backend"
 python -m app.worker
 ```
 
-## Safety and evidence semantics
+For an existing installation, read `docs/UPGRADE-v1.6.0.md` before replacing files. Preserve existing Compose project names and database volumes. Never use `docker compose down -v` as a routine update command.
 
-- A matching phrase in a model-generated transcript or OCR output means the phrase was found in that model-derived representation. It does not independently prove the statement is true.
-- `matched_to_model_transcript_unverified` and `matched_to_model_ocr_unverified` are not external verification statuses.
-- A human review decision is separate from external factual verification.
-- Product facts are user-provided source material until a person attaches independent supporting evidence.
-- Demo sample creatives, analyses and results are fictional/illustrative. Demo edits are stored in browser local storage, not in the live database.
-- The White-Space Radar remains a keyword-overlap aid against the selected/source data, not a market-wide semantic discovery engine.
-- Competitor collection must use lawful, authorised sources. The app does not scrape arbitrary competitor ad media.
-- No campaign winner is determined from the AI analysis or from a single entered metric.
+---
 
-## Known limitations before a real customer pilot
+## Current release and testing
 
-- The supplied demo creative records are copy-only; the demo does not include licensed video/image examples or precomputed frame evidence.
-- Live Gemini analysis depends on a correctly configured API key, provider quota, network and model availability. It was not live-tested for this package.
-- Model transcript/OCR is not independent ground truth. Build and maintain a human-labelled evaluation set before making accuracy claims.
-- Login throttling is process-local; a horizontally scaled deployment needs a shared rate-limit store or gateway policy.
-- There is no full password-reset/email-verification/invitation workflow, comprehensive audit log, configurable retention/deletion policy or hosted tenant administration suite.
-- The CSV import records user-supplied measurements; metric definitions, attribution windows, sample size and confounders still require human review.
-- Client-facing share links/PDF reporting and campaign-platform integrations are not included as certified capabilities.
-- The complete frontend build, Docker deployment and live PostgreSQL migration must be verified in the target environment before submission to a real client.
+**Version:** v1.6.0
 
-## Documentation
+The backend regression suite reported:
 
-- `docs/RELEASE-NOTES-v1.3.0.md`
-- `docs/RELEASE-NOTES-v1.4.0.md`
-- `docs/RELEASE-NOTES-v1.5.0.md`
-- `docs/RELEASE-NOTES-v1.6.0.md`
-- `docs/FEATURE-MATRIX-v1.6.0.md`
-- `docs/LOOM-SCRIPT-v1.6.0.md`
-- `docs/TEST-REPORT-v1.6.0.md`
-- `docs/UPGRADE-v1.6.0.md`
-- Existing architecture, security, privacy, AI pipeline, operations and history documents remain under `docs/`.
+- 87 passed
+- 1 skipped
 
+The updated n8n workflow JSON and Code-node syntax were statically checked.
 
-## n8n automation (assessment integration)
+The complete frontend build, target Docker Compose deployment, live Apify and Gemini integration, Gotenberg PDF generation and browser end-to-end acceptance have not all been independently verified for this release. See `docs/TEST-REPORT-v1.6.0.md` and `docs/UPGRADE-v1.6.0.md`.
 
-The repository includes an importable n8n workflow under `n8n/workflows/`. It starts the Laptime Apify Actor, waits for its run status, retrieves dataset items separately, normalizes records, requests Gemini synthesis, falls back deterministically when providers fail, and generates a PDF through Gotenberg. See `n8n/README.md` and `docs/UPGRADE-v1.6.0.md` for credential setup and the webhook contract. This workflow is separate from the core authenticated application API and does not write its output to PostgreSQL. The score is not a campaign-performance prediction.
+### Release milestones
+
+- **v1.3.0 — Trust and reliability:** Evidence handling, quote matching, timestamp validation and authentication improvements.
+- **v1.4.0 — Creative intelligence workspace:** Product facts, human evidence reviews, opportunities and multi-creative comparison.
+- **v1.5.0 — Experiment and learning workflow:** Experiment records, variants, result entry, CSV import and learning notes.
+- **v1.6.0 — Submission hardening and research reporting:** Overview visualisations, competitor research workflow and improved PDF reporting.
+
+These are cumulative milestones in the current package, not independently certified historical builds.
+
+---
+
+## Important limitations
+
+ADPULSE is being developed with an emphasis on transparent analysis. That also means being clear about what it cannot currently establish.
+
+- A model-generated transcript or OCR match is not independent proof that a statement is true.
+- Product facts entered by users remain user-provided unless independently supported.
+- Demo creatives, analyses and results are fictional and illustrative.
+- The current demo creative records are copy-only; they do not include licensed video/image examples or precomputed frame evidence.
+- The White-Space Radar is a keyword-overlap aid against selected/source data, not a market-wide discovery engine.
+- Competitor collection must use lawful, authorised sources.
+- No CTR, ROAS, revenue, conversion or campaign-lift prediction is claimed.
+- There is no complete password-reset, email-verification, invitation or hosted tenant-administration suite yet.
+- Production deployment still requires additional security, scaling, retention, monitoring and acceptance work.
+
+## Repository documentation
+
+More detailed technical material is available under `docs/`, including:
+
+- Architecture, security and privacy documentation.
+- AI pipeline and operations documentation.
+- Feature matrix and release notes.
+- Test report and upgrade guide.
+- Existing project history documents.
+
+The n8n workflow and setup guidance are available under `n8n/`.
+
+---
+
+## About this project
+
+ADPULSE is an independent product development project exploring how AI can support better creative decisions without hiding the reasoning behind them.
+
+The central idea is simple: **an AI-generated insight should be something a person can inspect, question and use—not just another score on a dashboard.**
+
+Built and developed by [Atharv Bhale](https://github.com/atharvbhale).
+
+**[Explore the live application](https://adpulse-dgb.pages.dev) · [View the source code](https://github.com/atharvbhale/ADPULSE)**
