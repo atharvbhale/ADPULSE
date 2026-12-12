@@ -42,7 +42,7 @@ jobs:
       POSTGRES_PASSWORD: ci-only-postgres-password
       N8N_ENCRYPTION_KEY: ci-only-n8n-encryption-key-32-characters
       ADPULSE_API_HOST: api-origin.example.invalid
-      N8N_PUBLIC_HOST: n8n.example.invalid
+      N8N_WEBHOOK_HOST: n8n.example.invalid
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
