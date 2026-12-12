@@ -50,6 +50,7 @@ services:
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       SESSION_COOKIE_SAMESITE: ${SESSION_COOKIE_SAMESITE:-lax}
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-}
     volumes:
       - adpulse_media:/app/media
     ports:
