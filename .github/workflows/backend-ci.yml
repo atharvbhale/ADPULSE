@@ -35,6 +35,7 @@ jobs:
       ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
       POSTGRES_PASSWORD: ci-only-postgres-password
       N8N_ENCRYPTION_KEY: ci-only-n8n-encryption-key-32-characters
+      ADPULSE_API_HOST: api-origin.example.invalid
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -58,6 +59,8 @@ jobs:
           pytest -q backend/tests
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
+      - name: Validate Oracle production Compose overlay
+        run: docker compose --file docker-compose.yml --file docker-compose.oracle.yml config --quiet
       - name: Build backend container image
         run: docker build --file backend/Dockerfile --tag adpulse-backend:ci .
       - name: Set up Node.js
