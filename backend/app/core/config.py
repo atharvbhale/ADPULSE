@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     s3_region: str = "auto"
     s3_prefix: str = "adpulse-media"
     max_media_bytes: int = 12 * 1024 * 1024
-    max_video_bytes: int = 100 * 1024 * 1024
+    # Leave headroom for multipart framing under Cloudflare's 100 MB request cap.
+    max_video_bytes: int = 90 * 1024 * 1024
     max_video_duration_seconds: int = 180
     ffprobe_path: str = 'ffprobe'
     ffmpeg_path: str = 'ffmpeg'
