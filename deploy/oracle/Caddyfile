@@ -4,8 +4,11 @@
 }
 
 {$N8N_WEBHOOK_HOST} {
-    @n8n_webhooks path /webhook/* /webhook-test/* /webhook-waiting/*
-    handle @n8n_webhooks {
+    @adpulse_webhook {
+        path /webhook/adpulse-creative-intelligence
+        method POST
+    }
+    handle @adpulse_webhook {
         reverse_proxy n8n:5678
     }
     handle {
