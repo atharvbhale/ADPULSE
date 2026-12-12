@@ -1,4 +1,4 @@
-name: ADPULSE backend CI
+name: ADPULSE deployment CI
 
 on:
   push:
@@ -9,11 +9,13 @@ on:
       - main
     paths:
       - "backend/**"
+      - "frontend/**"
       - "migrations/**"
       - "requirements.txt"
       - "alembic.ini"
       - "docker-compose.yml"
       - "backend/Dockerfile"
+      - ".env.example"
       - ".github/workflows/backend-ci.yml"
 
 permissions:
@@ -22,7 +24,7 @@ permissions:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       PYTHONPATH: backend
       ENVIRONMENT: test
@@ -31,11 +33,13 @@ jobs:
       SESSION_COOKIE_SECURE: "false"
       SESSION_COOKIE_SAMESITE: lax
       ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      POSTGRES_PASSWORD: ci-only-postgres-password
+      N8N_ENCRYPTION_KEY: ci-only-n8n-encryption-key-32-characters
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -52,3 +56,18 @@ jobs:
         run: |
           mkdir -p data
           pytest -q backend/tests
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build backend container image
+        run: docker build --file backend/Dockerfile --tag adpulse-backend:ci .
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://api.example.invalid/api/v1
+        run: npm ci && npm run build
