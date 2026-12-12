@@ -82,21 +82,54 @@ Keep the R2 bucket private. Do not use an R2 public bucket or place any credenti
 
 ## 5. Configure Cloudflare Pages
 
-The Pages project needs Git integration because Pages Functions are not supported by Direct Upload. Configure:
+The Pages Functions proxy must be deployed with the frontend. Choose the deployment path that matches how your existing Pages project was created:
 
-- Project root directory: `frontend`
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Build variable: `VITE_API_URL=/api/v1`
+**Option A — existing Git-integrated Pages project**
 
-In **Settings → Variables and Secrets**, add the Production bindings:
+- Keep the current GitHub integration and production branch unchanged for now.
+- Set project root directory to `frontend`.
+- Build command: `npm run build`.
+- Build output directory: `dist`.
+- Build variable: `VITE_API_URL=/api/v1`.
+- Pushes to `deployment` should create a Preview deployment. Use that preview to test the changes before merging anything into `main`.
+
+**Option B — existing Direct Upload Pages project**
+
+Cloudflare does not let an existing Direct Upload project switch to Git integration. Dashboard drag-and-drop uploads do not compile a `functions/` directory, but Wrangler Direct Upload does. Run the deploy from the `frontend` directory so Wrangler can see the `functions/` folder:
+
+PowerShell on Windows:
+
+```powershell
+cd frontend
+npm ci
+$env:VITE_API_URL = "/api/v1"
+npm run build
+npx wrangler login
+npx wrangler pages deploy dist --project-name YOUR_EXISTING_PAGES_PROJECT --branch deployment
+```
+
+This creates a branch Preview deployment on the existing Pages project. Keep using your existing production build until the Preview is tested. Alternatively, create a separate Git-integrated Pages project if you prefer automatic branch builds; you would then need to attach the intended domain to that project during cutover.
+
+**Configure Function variables and secrets**
+
+In **Settings → Variables and Secrets**, configure both **Preview** and **Production** environments:
 
 - `ADPULSE_API_ORIGIN` = `https://` followed by the exact `ADPULSE_API_HOST` value.
-- `ADPULSE_PROXY_SECRET` = the same random value as `PROXY_SHARED_SECRET` in the VM's `.env`. Store this as a secret, not a public build variable.
+- `ADPULSE_PROXY_SECRET` = the same random value as backend `PROXY_SHARED_SECRET`. Store it as a secret, not a public build variable.
 
-The functions in `frontend/functions` route `/api/*`, `/health` and `/ready` to the API origin. The proxy preserves cookies, CSRF headers, upload streams, byte-range video playback and upstream response headers. The backend rejects production application requests that do not include the proxy-injected secret header. This makes browser authentication same-origin and avoids third-party cookie blocking on mobile browsers.
+The Preview and Production values can use the same API origin and secret. Never put the secret in a `VITE_*` variable.
 
-Set Pages Functions quota exhaustion behavior to **fail closed**. The Free plan's Functions requests share the Workers Free quota (currently 100,000 requests/day). Cloudflare Free also enforces a 100 MB incoming request-body limit; ADPULSE caps video files at 90 MiB to leave multipart overhead. Monitor function request usage if multiple users or frequent analysis polling are expected.
+The Functions in `frontend/functions` route `/api/*`, `/health` and `/ready` to the API origin. The proxy preserves cookies, CSRF headers, upload streams, byte-range video playback and upstream response headers. The backend rejects production application requests that do not include the proxy-injected secret header. This makes browser authentication same-origin and avoids third-party-cookie blocking on mobile browsers.
+
+For the first Preview test, add the exact generated Preview URL to backend `ALLOWED_ORIGINS`. For final production, add the exact production Pages origin too. Separate them with commas, with no trailing slashes, for example:
+
+```dotenv
+ALLOWED_ORIGINS=https://deployment.YOUR-PROJECT.pages.dev,https://YOUR-PROJECT.pages.dev
+```
+
+Use the actual URLs shown in Cloudflare; do not assume the preview hostname.
+
+Set Pages Functions quota exhaustion behavior to **fail closed**. Pages Functions count toward the Workers Free quota (currently 100,000 requests/day). Cloudflare Free also enforces a 100 MB incoming request-body limit; ADPULSE caps video files at 90 MiB to leave multipart overhead. Monitor function request usage if multiple users or frequent analysis polling are expected.
 
 ## 6. Start the production stack
 
