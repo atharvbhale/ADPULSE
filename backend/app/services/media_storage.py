@@ -113,21 +113,72 @@ def media_exists(storage_name: str) -> bool:
         raise MediaStorageError("Unable to check object storage") from exc
 
 
-def iter_media(storage_name: str, chunk_size: int = _CHUNK_SIZE) -> Iterator[bytes]:
-    """Yield an object in bounded chunks for authenticated HTTP streaming."""
+def parse_byte_range(range_header: str | None, byte_size: int) -> tuple[int, int] | None:
+    """Parse one RFC 7233 byte range; multiple ranges are intentionally unsupported."""
+    if not range_header:
+        return None
+    if byte_size <= 0 or not range_header.startswith("bytes=") or "," in range_header:
+        raise ValueError("Invalid or unsupported byte range")
+
+    first, separator, last = range_header[6:].partition("-")
+    if not separator:
+        raise ValueError("Invalid byte range")
+    try:
+        if not first:
+            suffix_length = int(last)
+            if suffix_length <= 0:
+                raise ValueError("Invalid suffix byte range")
+            start = max(0, byte_size - suffix_length)
+            end = byte_size - 1
+        else:
+            start = int(first)
+            end = int(last) if last else byte_size - 1
+    except ValueError as exc:
+        raise ValueError("Invalid byte range") from exc
+
+    if start < 0 or start >= byte_size or end < start:
+        raise ValueError("Byte range is not satisfiable")
+    return start, min(end, byte_size - 1)
+
+
+def iter_media(
+    storage_name: str,
+    chunk_size: int = _CHUNK_SIZE,
+    start: int = 0,
+    end: int | None = None,
+) -> Iterator[bytes]:
+    """Yield an object in bounded chunks, optionally serving an HTTP byte range."""
     name = _validate_name(storage_name)
     if settings.media_storage_backend.casefold() == "local":
         path = settings.media_dir / name
         with path.open("rb") as source:
-            while chunk := source.read(chunk_size):
+            source.seek(start)
+            remaining = None if end is None else end - start + 1
+            while remaining is None or remaining > 0:
+                amount = chunk_size if remaining is None else min(chunk_size, remaining)
+                chunk = source.read(amount)
+                if not chunk:
+                    break
+                if remaining is not None:
+                    remaining -= len(chunk)
                 yield chunk
         return
 
     body = None
     try:
-        response = _s3_client().get_object(Bucket=settings.s3_bucket, Key=_object_key(name))
+        args = {"Bucket": settings.s3_bucket, "Key": _object_key(name)}
+        if start or end is not None:
+            args["Range"] = f"bytes={start}-{end if end is not None else ''}"
+        response = _s3_client().get_object(**args)
         body = response["Body"]
-        while chunk := body.read(chunk_size):
+        remaining = None if end is None else end - start + 1
+        while remaining is None or remaining > 0:
+            amount = chunk_size if remaining is None else min(chunk_size, remaining)
+            chunk = body.read(amount)
+            if not chunk:
+                break
+            if remaining is not None:
+                remaining -= len(chunk)
             yield chunk
     except Exception as exc:
         raise MediaStorageError("Unable to read media from object storage") from exc
@@ -136,11 +187,12 @@ def iter_media(storage_name: str, chunk_size: int = _CHUNK_SIZE) -> Iterator[byt
             body.close()
 
 
-def media_response_headers(filename: str, byte_size: int) -> dict[str, str]:
+def media_response_headers(filename: str, content_length: int) -> dict[str, str]:
     safe_filename = Path(filename).name or "creative"
     return {
         "Content-Disposition": f"inline; filename*=UTF-8''{quote(safe_filename)}",
-        "Content-Length": str(byte_size),
+        "Content-Length": str(content_length),
+        "Accept-Ranges": "bytes",
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
     }
