@@ -3,7 +3,12 @@
     reverse_proxy api:8000
 }
 
-{$N8N_PUBLIC_HOST} {
-    encode zstd gzip
-    reverse_proxy n8n:5678
+{$N8N_WEBHOOK_HOST} {
+    @n8n_webhooks path /webhook/* /webhook-test/* /webhook-waiting/*
+    handle @n8n_webhooks {
+        reverse_proxy n8n:5678
+    }
+    handle {
+        respond "Not found" 404
+    }
 }
