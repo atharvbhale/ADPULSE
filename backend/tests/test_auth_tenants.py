@@ -106,6 +106,7 @@ def test_production_configuration_requires_secure_cookie_and_explicit_origins():
         "s3_bucket": "adpulse-test",
         "s3_access_key_id": "test-access-key",
         "s3_secret_access_key": "test-secret-key",
+        "proxy_shared_secret": "unit-test-value-which-is-not-a-secret-123456789",
     }
 
     with pytest.raises(ValidationError, match="SESSION_COOKIE_SECURE"):
@@ -137,6 +138,7 @@ def test_production_configuration_requires_https_origins():
             s3_bucket="adpulse-test",
             s3_access_key_id="test-access-key",
             s3_secret_access_key="test-secret-key",
+            proxy_shared_secret="unit-test-value-which-is-not-a-secret-123456789",
         )
 
 
@@ -212,3 +214,21 @@ def test_login_attempts_are_throttled_with_retry_after(client):
     assert limited.status_code == 429
     assert int(limited.headers['Retry-After']) > 0
     reset_for_tests()
+
+
+def test_production_api_requires_trusted_frontend_proxy(client, monkeypatch):
+    from app.core.config import settings
+
+    test_value = "unit-test-value-which-is-not-a-secret-123456789"
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "proxy_shared_secret", test_value)
+
+    direct = client.get("/api/v1/auth/me")
+    assert direct.status_code == 403
+
+    through_proxy = client.get(
+        "/api/v1/auth/me",
+        headers={"X-ADPULSE-Proxy-Secret": test_value},
+    )
+    assert through_proxy.status_code == 200
+    assert client.get("/health").status_code == 200
