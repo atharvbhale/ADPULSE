@@ -25,9 +25,9 @@ If A1 capacity is unavailable in your home region, do not switch to a paid shape
 
 ## 2. Prepare DNS and HTTPS
 
-Create a DNS A record such as `api-origin.your-domain.example` pointing to the VM's public IPv4 address. For the simplest Caddy ACME setup, use DNS-only while Caddy obtains and renews its certificate; ensure ports 80 and 443 reach the VM. The hostname must resolve publicly before starting Caddy.
+Create two DNS A records pointing to the VM's public IPv4 address: `api-origin.your-domain.example` and `n8n.your-domain.example`. For the simplest Caddy ACME setup, use DNS-only while Caddy obtains and renews both certificates; ensure ports 80 and 443 reach the VM. Both hostnames must resolve publicly before starting Caddy.
 
-Set `ADPULSE_API_HOST` in the VM's `.env` to this exact hostname. Caddy then terminates HTTPS and forwards to the API over the private Compose network. The browser never calls this origin directly; it reaches the API through the Cloudflare Pages Function.
+Set `ADPULSE_API_HOST` and `N8N_PUBLIC_HOST` in the VM's `.env` to these exact hostnames. Caddy terminates HTTPS and forwards the API host privately to FastAPI and the n8n host privately to n8n. The browser frontend reaches FastAPI only through the Cloudflare Pages Function. External automation clients call the n8n webhook using the public n8n HTTPS hostname.
 
 ## 3. Install Docker Engine on Ubuntu ARM64
 
@@ -70,7 +70,8 @@ Replace every placeholder in `.env`. Generate independent long random values for
 
 Required values:
 
-- `ADPULSE_API_HOST`: the DNS hostname from step 2.
+- `ADPULSE_API_HOST`: the API DNS hostname from step 2.
+- `N8N_PUBLIC_HOST`: the n8n DNS hostname from step 2.
 - `ALLOWED_ORIGINS`: the exact Cloudflare Pages HTTPS origin, with no trailing slash.
 - `PROXY_SHARED_SECRET`: random value of at least 32 characters; this must match the Cloudflare Pages secret below.
 - `MEDIA_STORAGE_BACKEND=s3` and the private Cloudflare R2 endpoint, bucket and credentials.
@@ -113,15 +114,17 @@ docker compose --file docker-compose.yml --file docker-compose.oracle.yml ps
 docker compose --file docker-compose.yml --file docker-compose.oracle.yml logs -f migrate api worker caddy
 ```
 
-The one-off `migrate` service upgrades the database first; the API waits for successful migration and the worker waits for API health. The frontend container is disabled by the Oracle overlay because Cloudflare Pages serves the UI. PostgreSQL, API port 8000 and n8n editor port 5678 remain bound to localhost/private Compose networking; Caddy exposes only 80/443.
+The one-off `migrate` service upgrades the database first; the API waits for successful migration and the worker waits for API health. The frontend container is disabled by the Oracle overlay because Cloudflare Pages serves the UI. PostgreSQL, API port 8000 and n8n's raw port 5678 remain bound to localhost/private Compose networking; Caddy exposes only ports 80/443. The Caddy overlay serves both `https://ADPULSE_API_HOST` and `https://N8N_PUBLIC_HOST`.
 
-n8n's editor remains host-local in this profile. To administer it, open an SSH tunnel from your own computer:
+The n8n editor and webhook endpoints are available through `https://N8N_PUBLIC_HOST`. n8n has its own owner login; create a strong owner account during the initial setup and do not disable authentication. The existing workflow uses the `adpulse-creative-intelligence` POST webhook, so its production URL is `https://N8N_PUBLIC_HOST/webhook/adpulse-creative-intelligence` after the workflow is imported and activated. Test the webhook with the expected JSON payload; the test URL shown in the editor is different and is only for manual listening mode. Keep the n8n editor credentials private and enable 2FA if available. Run `docker compose --file docker-compose.yml --file docker-compose.oracle.yml exec n8n n8n audit` after setup and remediate exposed/unprotected webhooks and risky nodes before wider use. Gotenberg remains private to the Docker network and is reached by n8n at `http://gotenberg:3000`.
+
+The n8n process also keeps its host-loopback binding for emergency administration. To reach it without using the public hostname, open an SSH tunnel:
 
 ```bash
 ssh -L 5678:127.0.0.1:5678 ubuntu@YOUR_VM_PUBLIC_IP
 ```
 
-Then browse to `http://localhost:5678`. Gotenberg is private to the Docker network and is reached by n8n at `http://gotenberg:3000`.
+Then browse to `http://localhost:5678`.
 
 Check locally on the VM:
 
@@ -143,5 +146,5 @@ For a brand-new install, start at step 6. If the existing local ADPULSE database
 - Do not run `docker compose down -v`; it deletes database, n8n and Caddy volumes.
 - Review `docker compose logs`, disk, memory, Docker image growth and Oracle usage periodically. Configure budget alerts where available.
 - The VM is a single point of failure. The free tier has no high-availability or support SLA. Oracle may reclaim an idle Always Free VM under its published utilization rules, and A1 capacity may be unavailable.
-- Keep the host patched, restrict SSH to your IP, keep 5432/8000/5678 private, and rotate the shared proxy secret together in Cloudflare Pages and the API/worker environment.
+- Keep the host patched, restrict SSH to your IP, keep 5432/8000/5678 private, and rotate the shared proxy secret together in Cloudflare Pages and the API/worker environment. The public n8n hostname is deliberately exposed for webhook delivery, so retain n8n authentication and run its security audit after importing workflows.
 - This deployment guide does not provision an OCI account, VM, R2 bucket, DNS records or Cloudflare settings. Those steps require access to the user's own accounts and explicit setup.
