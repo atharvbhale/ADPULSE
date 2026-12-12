@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     ffprobe_path: str = 'ffprobe'
     ffmpeg_path: str = 'ffmpeg'
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    proxy_shared_secret: str | None = None
 
     @model_validator(mode="after")
     def validate_production_security(self):
@@ -48,6 +49,8 @@ class Settings(BaseSettings):
         if self.session_cookie_samesite.casefold() not in {"lax", "strict", "none"}:
             raise ValueError("SESSION_COOKIE_SAMESITE must be lax, strict, or none")
         if environment == "production":
+            if not self.proxy_shared_secret or len(self.proxy_shared_secret) < 32:
+                raise ValueError("PROXY_SHARED_SECRET must be set to a random value of at least 32 characters in production")
             if backend != "s3":
                 raise ValueError("Production requires MEDIA_STORAGE_BACKEND=s3 so uploaded media is durable across API and worker instances")
             if not self.session_cookie_secure:
