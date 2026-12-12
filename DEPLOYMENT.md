@@ -81,6 +81,8 @@ Choose vendors based on regional availability, egress, persistence, compliance r
 
 At frontend build time, set `VITE_API_URL=/api/v1`. Pages Functions proxy this same-origin path to the configured HTTPS API origin and also proxy `/health` and `/ready`. Configure backend `ALLOWED_ORIGINS` with the exact Pages HTTPS origin. The same-origin browser cookie is `Secure; SameSite=Lax`; the edge proxy adds a private shared header to upstream API calls.
 
-## Production checklist
+## Production runbook and final verification
 
-See [Production readiness](PRODUCTION-READINESS.md). At minimum, do not launch until durable jobs, private object storage, rate limits, database and media restore, TLS, monitoring, live Gemini validation and a full UI build are done.
+Follow [`deploy/oracle/README.md`](deploy/oracle/README.md) for the VM, DNS, Caddy, Pages Function, n8n webhook, R2 and startup steps. Keep Gotenberg private. Do not launch until the API/worker, registration, mobile login, CSRF writes, image/video upload and seeking, background analysis, historical media, n8n webhook, PDF generation, database migration, backups and restore have been verified from the real deployed hostnames.
+
+This branch includes CI for backend tests, proxy tests, Docker Compose validation, backend image build and frontend build. A passing CI run does not substitute for a real OCI ARM64 deployment or live provider integration test.
