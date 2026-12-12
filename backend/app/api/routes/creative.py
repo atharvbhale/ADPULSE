@@ -2,13 +2,14 @@
 import hashlib
 import logging
 import uuid
+import tempfile
 from time import perf_counter
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from pydantic import ValidationError
@@ -29,6 +30,10 @@ from app.services.verification import verify_copy_evidence
 from app.services.video import probe_video
 from app.services.source_material import build_captured_copy_text, resolve_analysis_basis
 from app.services.tenant import get_accessible_ad
+from app.services.media_storage import (
+    MediaStorageError, delete_media, iter_media, materialize_media,
+    media_exists, media_response_headers, save_media,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -102,17 +107,17 @@ async def upload_media(
             "File does not have a valid MP4 container signature"
         )
 
-    settings.media_dir.mkdir(parents=True, exist_ok=True)
-
     storage_name = f"{uuid.uuid4().hex}{extension}"
-    path = settings.media_dir / storage_name
-    path.write_bytes(data)
-
     metadata = {}
+    with tempfile.NamedTemporaryFile(
+        prefix="adpulse-upload-", suffix=extension, delete=False
+    ) as temporary_file:
+        temporary_file.write(data)
+        validation_path = Path(temporary_file.name)
 
     try:
         if is_video:
-            metadata = probe_video(path)
+            metadata = probe_video(validation_path)
         else:
             from io import BytesIO
             from PIL import Image
@@ -137,19 +142,25 @@ async def upload_media(
                 }
 
     except HTTPException:
-        path.unlink(missing_ok=True)
         raise
 
     except (ValueError, RuntimeError) as exc:
-        path.unlink(missing_ok=True)
         raise HTTPException(415, str(exc)) from exc
 
     except Exception as exc:
-        path.unlink(missing_ok=True)
         raise HTTPException(
             415,
             "Media is corrupt or cannot be decoded"
         ) from exc
+
+    finally:
+        validation_path.unlink(missing_ok=True)
+
+    try:
+        save_media(storage_name, data, mime)
+    except MediaStorageError as exc:
+        logger.exception("Media storage failed for ad_id=%s", ad_id)
+        raise HTTPException(503, "Media storage is temporarily unavailable") from exc
 
     digest = hashlib.sha256(data).hexdigest()
 
@@ -178,8 +189,13 @@ async def upload_media(
     )
 
     db.add(asset)
-    db.commit()
-    db.refresh(asset)
+    try:
+        db.commit()
+        db.refresh(asset)
+    except Exception:
+        db.rollback()
+        delete_media(storage_name)
+        raise
 
     return {
         "id": asset.id,
@@ -239,17 +255,16 @@ def _perform_analysis(
 
     asset = latest_asset(db, ad_id)
 
-    media_path = (
-        settings.media_dir / asset.storage_name
-        if asset
-        else None
-    )
-
-    if media_path and not media_path.is_file():
+    try:
+        media_path = materialize_media(asset.storage_name) if asset else None
+    except FileNotFoundError as exc:
         raise HTTPException(
             409,
             "Stored media asset is missing; upload the media again"
-        )
+        ) from exc
+    except MediaStorageError as exc:
+        logger.exception("Unable to materialize media for ad_id=%s", ad_id)
+        raise HTTPException(503, "Media storage is temporarily unavailable") from exc
 
     source_text = build_captured_copy_text(
         ad.ad_text,
@@ -714,19 +729,16 @@ def get_media_file(
             "No media uploaded for this ad"
         )
 
-    path = settings.media_dir / asset.storage_name
+    try:
+        if not media_exists(asset.storage_name):
+            raise HTTPException(404, "Stored media file is missing")
+    except MediaStorageError as exc:
+        raise HTTPException(503, "Media storage is temporarily unavailable") from exc
 
-    if not path.is_file():
-        raise HTTPException(
-            404,
-            "Stored media file is missing"
-        )
-
-    return FileResponse(
-        path,
+    return StreamingResponse(
+        iter_media(asset.storage_name),
         media_type=asset.mime_type,
-        filename=asset.filename,
-        content_disposition_type="inline"
+        headers=media_response_headers(asset.filename, asset.byte_size),
     )
 
 
@@ -793,12 +805,14 @@ def get_analysis_media_file(
     ))
     if asset is None:
         raise HTTPException(404, "The media asset for this analysis was not found")
-    path = settings.media_dir / asset.storage_name
-    if not path.is_file():
-        raise HTTPException(404, "Stored media file is missing")
-    return FileResponse(
-        path,
+    try:
+        if not media_exists(asset.storage_name):
+            raise HTTPException(404, "Stored media file is missing")
+    except MediaStorageError as exc:
+        raise HTTPException(503, "Media storage is temporarily unavailable") from exc
+
+    return StreamingResponse(
+        iter_media(asset.storage_name),
         media_type=asset.mime_type,
-        filename=asset.filename,
-        content_disposition_type="inline",
+        headers=media_response_headers(asset.filename, asset.byte_size),
     )
