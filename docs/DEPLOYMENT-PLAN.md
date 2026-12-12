@@ -1,49 +1,57 @@
 # ADPULSE deployment preparation
 
-This branch is intentionally isolated from `main`. It records the deployment plan and verified risks before changing runtime behavior.
+This branch is intentionally isolated from `main`. It records verified deployment findings and requirements. No cloud resources have been created and no public deployment has been performed.
 
-## Current architecture observed in the repository
+## Verified repository architecture
 
-- React 19 + TypeScript + Vite frontend
-- FastAPI backend
-- PostgreSQL with Alembic migrations
-- Separate database-backed worker with leases, heartbeats and retries
-- Gemini-powered creative analysis
-- Local filesystem media storage (`MEDIA_DIR`)
-- Gotenberg PDF generation
-- n8n workflow integration
+- React 19 + TypeScript + Vite frontend; `VITE_API_URL` is embedded at frontend build time.
+- FastAPI backend with PostgreSQL/SQLAlchemy and Alembic migrations.
+- A separate database-polling worker. It claims jobs with `FOR UPDATE SKIP LOCKED`, heartbeats leases and recovers expired jobs.
+- Gemini-powered analysis.
+- Uploaded image/video assets are written to `MEDIA_DIR`; API and worker both mount the same local Docker volume in Compose.
+- n8n and Gotenberg are separate Compose services. Gotenberg is wired into the n8n container; it is not currently a standalone FastAPI PDF endpoint based on the inspected routes.
+- The checked-in Compose stack does not include Redis. Do not add Redis as a deployment dependency unless the application is deliberately refactored to use it.
 
-## Deployment requirements
+## Deployment blockers and design decisions
 
-1. Keep local development working; cloud storage must be an optional production adapter.
-2. Use managed PostgreSQL and run Alembic migrations as a controlled one-off release step.
-3. Run the API as a stateless container.
-4. Run the worker as a continuously available process or a job-consumer service with an explicit concurrency/lease strategy. Do not assume a scale-to-zero HTTP service will continuously poll the database.
-5. Move uploaded media to object storage (Cloudflare R2) using an adapter that preserves existing media identifiers and access semantics. Local filesystem storage remains available for development.
-6. Host Gotenberg separately and configure its URL through environment configuration.
-7. Configure browser authentication for the Pages/API cross-site deployment: HTTPS-only secure cookies, SameSite=None, credentialed CORS with exact allowed origins, and CSRF protection. Verify cookie domain behavior in a real browser.
-8. Keep secrets out of Git. Use platform secret stores; never commit `.env`.
+1. **Persistent worker:** the worker polls every few seconds. It needs an always-running worker service or a deliberate event/job-triggered redesign. A scale-to-zero API or run-to-completion job is not a drop-in replacement.
+2. **Persistent media:** upload, media serving, analysis and historical analysis media all read/write `settings.media_dir`. Replace this with a storage adapter (local filesystem for development, S3-compatible object storage for production) and preserve authenticated access and historical asset identity. Do not expose a public bucket.
+3. **Database migrations:** the backend Dockerfile currently runs `alembic upgrade head` as part of API container startup. For a multi-replica deployment, move migrations to a one-off release step to avoid concurrent migration races. Verify the migration head and PostgreSQL behavior before cutover.
+4. **Authentication:** frontend requests use `credentials: 'include'` and send the CSRF header. Production config must use HTTPS, secure cookies, exact `ALLOWED_ORIGINS`, credentialed CORS and a browser-tested SameSite/domain setup. Separate Pages and API domains may be treated as third-party cookies by browsers; prefer same-site custom subdomains or a same-origin proxy where possible.
+5. **Frontend:** set `VITE_API_URL` to the permanent API base URL including `/api/v1` at build time. A localhost value will break remote users.
+6. **n8n/Gotenberg:** these are present in Compose for automation. Decide whether public production automation is in scope; if yes, deploy and secure them separately with persistent n8n data and a secret encryption key. Do not assume a free serverless API automatically hosts them.
+7. **Secrets:** keep Gemini, Meta, database, object-storage and n8n secrets in platform secret stores. Never commit `.env`.
 
-## Important verification before implementation
+## Hosting shape to evaluate
 
-- Trace every media write/read/download path and worker access to media.
-- Inspect the complete settings model and all required environment variables.
-- Confirm the current Docker build contexts and startup commands for API and worker.
-- Confirm migration ordering and startup behavior; avoid running migrations concurrently from multiple replicas.
-- Trace PDF generation calls and timeouts.
-- Test login, CSRF-protected mutations, uploads, async analysis, worker recovery, and PDF generation from the deployed Pages origin.
+- Frontend: existing Cloudflare Pages deployment.
+- API: a container host with HTTPS, configurable health checks, request/body limits and environment secrets.
+- Database: managed PostgreSQL with backups and a tested restore path.
+- Worker: persistent worker process with controlled concurrency and graceful shutdown.
+- Media: private S3-compatible object storage, using authenticated API access or short-lived signed URLs.
+- n8n/Gotenberg: separate services only if those automations are part of the public product scope.
 
-## Cost and reliability
+Provider selection must account for region, worker uptime, persistent storage, egress, backups, free-tier sleep/quotas and billing requirements. A ₹0/month deployment cannot be guaranteed for continuous worker availability and production-grade persistence.
 
-A zero-monthly-cost target is an optimization, not a guarantee. Free allowances, sleep behavior, egress, storage, CPU/memory, AI-provider usage and billing-account requirements must be checked before enabling services. Configure budgets/alerts and disable paid resources not needed for the demo.
+## Required end-to-end tests
 
-## Current status
+- Register, log in, refresh session and log out from the deployed frontend origin.
+- Verify cookie acceptance and CSRF-protected writes in current desktop and mobile browsers.
+- Upload image and MP4; retrieve both through authenticated media endpoints.
+- Start analysis; confirm worker claims, heartbeats, completes and recovers a deliberately interrupted job.
+- Confirm historical analysis still retrieves the exact media asset version.
+- Validate Gemini calls, API limits/timeouts, n8n webhooks and Gotenberg only if enabled.
+- Run Alembic migration once, verify `/ready`, and test database/media backup restoration.
+
+## Status
 
 - [x] Created isolated `deployment` branch from `main`.
-- [x] Confirmed repository is public and current GitHub connection has push permission.
-- [ ] Complete code-path audit.
+- [x] Added this deployment audit document.
+- [x] Verified worker, auth, media, Docker Compose and frontend API configuration paths.
 - [ ] Implement optional object-storage adapter.
-- [ ] Add production deployment configuration.
-- [ ] Validate containers and tests.
-- [ ] Deploy infrastructure and run end-to-end smoke tests.
-- [ ] Open reviewable pull request; do not merge automatically.
+- [ ] Separate migration execution from API startup.
+- [ ] Add provider-specific deployment manifests/configuration.
+- [ ] Run tests and deploy infrastructure.
+- [ ] Verify end-to-end behavior before opening a reviewable PR.
+
+Do not merge this branch into `main` until the deployment changes have been tested and reviewed.
