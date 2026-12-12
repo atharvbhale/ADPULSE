@@ -53,7 +53,6 @@ test("proxy rejects non-HTTPS origins and missing shared credentials", () => {
 });
 
 test("proxy preserves upstream status, byte-range and session response headers", async () => {
-  const originalFetch = globalThis.fetch;
   let capturedRequest;
   mock.method(globalThis, "fetch", async (request) => {
     capturedRequest = request;
@@ -80,7 +79,6 @@ test("proxy preserves upstream status, byte-range and session response headers",
     assert.equal(response.headers.get("Set-Cookie"), "adpulse_session=new-session; HttpOnly; Secure; SameSite=Lax");
     assert.equal(await response.text(), "01234");
   } finally {
-    mock.restore();
-    globalThis.fetch = originalFetch;
+    mock.restoreAll();
   }
 });
