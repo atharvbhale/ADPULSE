@@ -32,8 +32,9 @@ Set these in the API and worker platform secret/config stores:
 ```dotenv
 ENVIRONMENT=production
 SESSION_COOKIE_SECURE=true
-SESSION_COOKIE_SAMESITE=none
+SESSION_COOKIE_SAMESITE=lax
 ALLOWED_ORIGINS=https://your-actual-pages-domain.example
+PROXY_SHARED_SECRET=generate-a-random-value-at-least-32-characters
 MEDIA_STORAGE_BACKEND=s3
 S3_ENDPOINT_URL=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
 S3_BUCKET=your-private-bucket
@@ -45,7 +46,11 @@ DATABASE_URL=postgresql+psycopg://...
 GEMINI_API_KEY=...
 ```
 
-Use the exact deployed frontend origin. `SameSite=None` is needed when the browser treats the frontend and API as cross-site; it requires Secure cookies. A custom domain with frontend and API on sibling subdomains is preferable where possible because browser third-party-cookie restrictions can still affect cross-site sessions. Verify login and refresh on mobile Safari/Chrome before launch. Never add real credentials to this example or commit them.
+Use the exact deployed Pages origin. The checked-in Pages Functions proxy forwards `/api/*`, `/health` and `/ready` to the API origin, so the browser talks only to its own Pages origin. This avoids third-party-cookie blocking on mobile browsers; use `SESSION_COOKIE_SAMESITE=lax` and `SESSION_COOKIE_SECURE=true`. Set `ADPULSE_API_ORIGIN` and `ADPULSE_PROXY_SECRET` as Cloudflare Pages production secrets/variables. Set the same random value as backend `PROXY_SHARED_SECRET`; it must be at least 32 characters. Do not expose it as a `VITE_*` variable or commit it. The backend rejects production application requests that do not carry the proxy-added header. Health and readiness remain available for platform probes.
+
+The Cloudflare Pages project must be Git-integrated (Direct Upload does not support Pages Functions), use `frontend` as its project root, build with `npm run build`, and publish `dist`. In Pages Settings, add `ADPULSE_API_ORIGIN=https://your-api-origin.example` and the secret `ADPULSE_PROXY_SECRET`; configure the same value for backend `PROXY_SHARED_SECRET`. Set `VITE_API_URL=/api/v1` as a build-time variable. Set the Functions failure behavior to fail closed so authentication/API routes are not skipped when the Function quota is exhausted. Verify the deployed function routes and cookie behavior on both desktop and mobile before inviting users.
+
+Cloudflare Free allows 100 MB request bodies. ADPULSE caps video files at 90 MiB in the Pages-proxy configuration to leave room for multipart framing; images remain capped separately. Pages Functions are subject to the Workers Free daily request quota, so monitor usage and consider direct-to-R2 uploads or a custom same-site API domain if usage grows.
 
 The backend requires S3-compatible storage in `ENVIRONMENT=production`; this prevents accidentally starting a production API with ephemeral local media storage. Keep `MEDIA_STORAGE_BACKEND=local` for normal local Compose development.
 
@@ -74,7 +79,7 @@ Choose vendors based on regional availability, egress, persistence, compliance r
 
 ## Frontend/API origin
 
-At frontend build time, set `VITE_API_URL` to the full public API base including `/api/v1`. Configure backend `ALLOWED_ORIGINS` with the exact frontend HTTPS origin. Review cookie SameSite behavior if frontend and API are on different sites; a cross-site cookie usually requires `SameSite=None; Secure=true` and correct browser credentials/CORS settings.
+At frontend build time, set `VITE_API_URL=/api/v1`. Pages Functions proxy this same-origin path to the configured HTTPS API origin and also proxy `/health` and `/ready`. Configure backend `ALLOWED_ORIGINS` with the exact Pages HTTPS origin. The same-origin browser cookie is `Secure; SameSite=Lax`; the edge proxy adds a private shared header to upstream API calls.
 
 ## Production checklist
 
