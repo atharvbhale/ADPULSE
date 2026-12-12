@@ -27,7 +27,7 @@ If A1 capacity is unavailable in your home region, do not switch to a paid shape
 
 Create two DNS A records pointing to the VM's public IPv4 address: `api-origin.your-domain.example` and `hooks.your-domain.example`. For the simplest Caddy ACME setup, use DNS-only while Caddy obtains and renews both certificates; ensure ports 80 and 443 reach the VM. Both hostnames must resolve publicly before starting Caddy.
 
-Set `ADPULSE_API_HOST` and `N8N_WEBHOOK_HOST` in the VM's `.env` to these exact hostnames. Caddy terminates HTTPS for both. It forwards the API host to FastAPI, but forwards only `/webhook/*`, `/webhook-test/*` and `/webhook-waiting/*` paths on the n8n webhook hostname; all other paths on that host return 404. The n8n editor and REST API are not publicly exposed. The browser frontend reaches FastAPI only through the Cloudflare Pages Function.
+Set `ADPULSE_API_HOST` and `N8N_WEBHOOK_HOST` in the VM's `.env` to these exact hostnames. Caddy terminates HTTPS for both. It forwards the API host to FastAPI, but forwards only the `POST /webhook/adpulse-creative-intelligence` path on the n8n webhook hostname; all other paths and methods on that host return 404. The n8n editor and REST API are not publicly exposed. The browser frontend reaches FastAPI only through the Cloudflare Pages Function.
 
 ## 3. Install Docker Engine on Ubuntu ARM64
 
@@ -148,5 +148,5 @@ For a brand-new install, start at step 6. If the existing local ADPULSE database
 - Do not run `docker compose down -v`; it deletes database, n8n and Caddy volumes.
 - Review `docker compose logs`, disk, memory, Docker image growth and Oracle usage periodically. Configure budget alerts where available.
 - The VM is a single point of failure. The free tier has no high-availability or support SLA. Oracle may reclaim an idle Always Free VM under its published utilization rules, and A1 capacity may be unavailable.
-- Keep the host patched, restrict SSH to your IP, keep 5432/8000/5678 private, and rotate the shared proxy secret together in Cloudflare Pages and the API/worker environment. Only production webhook paths are exposed on the public n8n hostname. Keep Header Auth enabled on the workflow trigger and run the n8n security audit after importing workflows.
+- Keep the host patched, restrict SSH to your IP, keep 5432/8000/5678 private, and rotate the shared proxy secret together in Cloudflare Pages and the API/worker environment. Only the single production ADPULSE POST webhook path is exposed on the public n8n hostname. Keep Header Auth enabled on the workflow trigger and run the n8n security audit after importing workflows.
 - This deployment guide does not provision an OCI account, VM, R2 bucket, DNS records or Cloudflare settings. Those steps require access to the user's own accounts and explicit setup.
