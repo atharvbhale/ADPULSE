@@ -57,7 +57,7 @@ Oracle Always Free capacity is a low-cost demo target, not an availability guara
 - [x] Backend container image build passed.
 - [x] Cloudflare Pages proxy tests passed (3/3).
 - [x] Frontend TypeScript/Vite production build passed.
-- [ ] Test Docker build and runtime on an actual Oracle ARM64 VM.
+- [ ] Build the backend image and test runtime natively on an actual Oracle ARM64 VM; cross-building under QEMU was omitted because it is a slow emulation check, while all Compose base-image ARM64 manifests are verified.
 - [ ] Test Docker build and runtime on an actual Oracle ARM64 VM.
 - [ ] Provision OCI VM, R2 bucket, DNS, Pages variables/secrets and API/worker secrets.
 - [ ] Restore/seed production data if needed; migrate existing media before traffic cutover.
