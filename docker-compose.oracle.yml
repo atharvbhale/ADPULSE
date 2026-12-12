@@ -1,0 +1,26 @@
+services:
+  # The browser frontend is already deployed on Cloudflare Pages.
+  frontend:
+    profiles:
+      - local-frontend
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ADPULSE_API_HOST: ${ADPULSE_API_HOST:?Set ADPULSE_API_HOST to the DNS name pointing at this VM}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/oracle/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
